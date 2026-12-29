@@ -431,14 +431,14 @@
 
             <section class="treemap-section" aria-labelledby="titreTreemap">
                 <h3 class="chart-title" id="titreTreemap">Portefeuille en surface</h3>
-                <p class="chart-note">Propriétés actives, surface proportionnelle à l'investissement.</p>
+                <p class="chart-note">Propriétés actives. La surface suit l'investissement, la teinte le rendement annoncé.</p>
                 <div class="treemap-cadre">
                     <canvas id="treemapChart"></canvas>
                 </div>
                 <div class="gradient-legende">
-                    <span>Rendement faible</span>
+                    <span>Rendement <span id="rendementMin">faible</span></span>
                     <div class="gradient-barre" aria-hidden="true"></div>
-                    <span>Rendement élevé</span>
+                    <span id="rendementMax">élevé</span>
                 </div>
             </section>
 

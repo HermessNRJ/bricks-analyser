@@ -52,9 +52,6 @@
     --fond-avenir: #faf3e3;
     --fond-brut: #fbf7ee;
 
-    /* Le vert olive de la barre de risque, entre l'ambre et le vert franc */
-    --risque-median: #7a8f3c;
-
     /* Les cinq paliers de la carte, du plus léger au plus lourd. Une seule
        teinte — celle du capital engagé, dont le dernier palier est exactement
        le ton — qui gagne en densité : c'est de la quantité, pas des catégories,
@@ -77,11 +74,16 @@
 
     /* Graphiques : Chart.js lit ces jetons plutôt que de porter sa propre
        palette, sans quoi les courbes resteraient claires sur fond sombre. */
-    --graph-revenus: #4bc0c0;
-    --graph-revenus-fond: rgba(75, 192, 192, 0.1);
+    --graph-revenus: #17857f;
+    --graph-revenus-fond: rgba(23, 133, 127, 0.1);
     --graph-attendu: #8a94a6;
-    --graph-impot: #ff6384;
-    --graph-impot-fond: rgba(255, 99, 132, 0.2);
+    --graph-impot: #b8476a;
+    /* L'ambre des aplats voisins du rouge : --alerte-faible, assombri pour le
+       texte, s'y confondait. */
+    --graph-attente: #b07a00;
+    /* Rendement de la carte en surface : une teinte, de plus en plus dense */
+    --rendement-bas: #dcebe2;
+    --rendement-haut: #1f6f4a;
     --graph-autres: #95a5a6;
     --graph-investissement-fond: rgba(29, 95, 176, 0.08);
     --graph-parrainage-fond: rgba(31, 111, 74, 0.08);
@@ -1288,7 +1290,7 @@ select:hover {
     width: 180px;
     height: 8px;
     border-radius: 4px;
-    background: linear-gradient(to right, var(--alerte), var(--alerte-faible), var(--risque-median), var(--statut-actif));
+    background: linear-gradient(to right, var(--rendement-bas), var(--rendement-haut));
 }
 
 /* --------------------------------------------------------------------------

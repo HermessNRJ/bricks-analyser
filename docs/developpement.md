@@ -324,6 +324,7 @@ src/
 │   └── walletHistory.js     # Journal des mouvements : capital remboursé
 ├── charts/           # Gestion des graphiques
 │   ├── arrieresChart.js     # Coupons manqués et pénalités, cumulés
+│   ├── axes.js              # Mois, montants et légendes, communs à tous
 │   ├── chartManager.js      # Gestionnaire principal
 │   ├── forecastChart.js     # Projection du simulateur
 │   ├── investmentChart.js   # Évolution de l'investissement

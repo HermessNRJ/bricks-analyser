@@ -10,6 +10,7 @@ import { createRevenueChart } from './revenueChart.js';
 import { createTaxChart } from './taxChart.js';
 import { createTreemapChart } from './treemapChart.js';
 import { createOrigineFondsChart } from './origineFondsChart.js';
+import { redessinerSimulation } from './forecastChart.js';
 import { createArrieresChart } from './arrieresChart.js';
 import { filtrerPeriode, periodeCourante, bornerAuxDonnees } from '../ui/periodeGraphiques.js';
 import { getCurrentMonthYYYYMM } from '../utils/dateHelpers.js';
@@ -39,8 +40,8 @@ function applyChartTheme() {
     Chart.defaults.plugins.tooltip.padding = 10;
     Chart.defaults.plugins.tooltip.cornerRadius = 4;
     Chart.defaults.plugins.tooltip.titleFont = { weight: '600', size: 12 };
-    Chart.defaults.plugins.legend.labels.usePointStyle = true;
-    Chart.defaults.plugins.legend.labels.boxWidth = 8;
+    Chart.defaults.plugins.legend.labels.boxWidth = 10;
+    Chart.defaults.plugins.legend.labels.boxHeight = 10;
     Chart.defaults.plugins.legend.labels.padding = 14;
 
     logger.debug(LOG_CATEGORIES.CHART, 'Chart.js theme applied');
@@ -55,6 +56,7 @@ function applyChartTheme() {
 surChangementDeTheme(() => {
     if (derniersResultats) {
         createCharts(derniersResultats);
+        redessinerSimulation();
     }
 });
 

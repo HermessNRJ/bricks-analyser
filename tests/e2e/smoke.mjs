@@ -608,7 +608,8 @@ check('la feuille de nuit part sur la préférence du système',
 const erreursAvantTheme = pageErrors.length;
 
 await page.click('#basculeTheme');
-await page.waitForTimeout(700);
+// Au-delà des 800 ms de l'animation du disque : c'est à son terme qu'il mentait
+await page.waitForTimeout(1200);
 
 const themeApres = await page.evaluate(() => ({
     affiche: document.documentElement.dataset.themeAffiche,
@@ -617,9 +618,23 @@ const themeApres = await page.evaluate(() => ({
     retenu: localStorage.getItem('theme'),
     // Le canevas est retracé : l'instance ne doit pas être celle d'avant
     statutsVivant: Object.values(window.Chart?.instances || {})
-        .some(c => c.canvas.id === 'statutsChart')
+        .some(c => c.canvas.id === 'statutsChart'),
+    // Une tranche décochée ne doit occuper aucun angle : l'animation
+    // d'ouverture la ramenait dans le disque à chaque retracé
+    trancheFantome: (() => {
+        const c = window.Chart.getChart('statutsChart');
+        return c.getDatasetMeta(0).data.some((arc, i) => !c.getDataVisibility(i) && arc.circumference > 0);
+    })(),
+    // Chart.js retombe sur du noir quand une entrée ne porte pas sa couleur
+    legendeSansCouleur: window.Chart.getChart('statutsChart').legend.legendItems.some(l => !l.fontColor),
+    simulationSuit: window.Chart.getChart('forecastChart').data.datasets[0].borderColor
+        === getComputedStyle(document.documentElement).getPropertyValue('--statut-financement').trim()
 }));
 
+check('une tranche décochée reste hors du disque après un changement de thème',
+    themeApres.trancheFantome === false);
+check('la légende du disque porte la couleur du thème', themeApres.legendeSansCouleur === false);
+check('le graphique du simulateur suit le thème', themeApres.simulationSuit);
 check('l\'interrupteur mène au thème opposé',
     themeApres.affiche !== themeAvant.affiche,
     `${themeAvant.affiche} → ${themeApres.affiche}`);

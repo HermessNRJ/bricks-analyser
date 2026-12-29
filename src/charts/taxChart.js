@@ -7,6 +7,7 @@ import { CONFIG } from '../core/config.js';
 import { formatPercentage } from '../utils/formatters.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { couleur } from './theme.js';
+import { axeEuros, axeMois, euros, proportion, titreMois } from './axes.js';
 
 /**
  * Met le taux courant dans le titre de la section
@@ -75,33 +76,31 @@ export function createTaxChart(taxData, { reel = false } = {}) {
                         ? 'Impôt prélevé par Bricks (€)'
                         : `Montant de l'impôt (est. ${formatPercentage(CONFIG.TAX_RATE * 100)})`,
                     data: data,
-                    backgroundColor: couleur('--graph-impot-fond'),
-                    borderColor: couleur('--graph-impot'),
-                    borderWidth: 1
+                    backgroundColor: couleur('--graph-impot'),
+                    borderWidth: 0,
+                    borderRadius: { topLeft: 3, topRight: 3 },
+                    categoryPercentage: 0.86,
+                    barPercentage: 0.9
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
+                aspectRatio: proportion(),
+                interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { display: true, position: 'top' },
+                    // Une seule série : le titre la nomme déjà
+                    legend: { display: false },
                     tooltip: {
                         callbacks: {
-                            label: function(context) {
-                                return `Impôt: ${context.parsed.y.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}`;
-                            }
+                            title: titreMois,
+                            label: context => `Impôt : ${euros(context.parsed.y)}`
                         }
                     }
                 },
                 scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            callback: function(value) {
-                                return value.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-                            }
-                        }
-                    }
+                    x: axeMois(),
+                    y: axeEuros()
                 }
             }
         });

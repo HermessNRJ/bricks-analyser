@@ -6,6 +6,17 @@ import { state } from '../core/state.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { formatCurrency } from '../utils/formatters.js';
 import { couleur } from './theme.js';
+import { axeEuros, entreesLegende } from './axes.js';
+
+// Dernière simulation tracée : un changement de thème la redessine telle quelle
+let derniereSimulation = null;
+
+/** Retrace la simulation courante, avec les couleurs du moment */
+export function redessinerSimulation() {
+    if (derniereSimulation) {
+        createForecastChart(derniereSimulation);
+    }
+}
 
 /**
  * Réduit la série mensuelle à un nombre de points lisible
@@ -55,6 +66,19 @@ export function libelleMois(mois, horizonMois) {
 }
 
 /**
+ * Choisit les mois à nommer sur l'axe : une dizaine au plus, régulièrement espacés
+ * @param {number[]} mois - Rangs des mois tracés
+ * @param {number} horizonMois - Durée totale simulée
+ * @returns {Set<number>} Mois à étiqueter
+ */
+export function reperesAxe(mois, horizonMois) {
+    const nommables = mois.filter(m => libelleMois(m, horizonMois) !== '');
+    const pas = Math.max(1, Math.ceil(nommables.length / 10));
+
+    return new Set(nommables.filter((_, i) => (nommables.length - 1 - i) % pas === 0));
+}
+
+/**
  * Crée (ou recrée) le graphique de simulation
  * @param {Object} resultat - Sortie de simulerProjection
  */
@@ -69,11 +93,14 @@ export function createForecastChart(resultat) {
         charts.forecast.destroy();
     }
 
+    derniereSimulation = resultat;
     const points = echantillonner(resultat.serie);
 
     if (points.length === 0) {
         return;
     }
+
+    const reperes = reperesAxe(points.map(p => p.mois), resultat.horizonMois);
 
     try {
         const chart = new Chart(ctx, {
@@ -110,7 +137,7 @@ export function createForecastChart(resultat) {
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { display: true, position: 'top', align: 'end' },
+                    legend: { display: true, position: 'top', align: 'start', labels: { generateLabels: entreesLegende } },
                     tooltip: {
                         callbacks: {
                             label: (context) => `${context.dataset.label} : ${formatCurrency(context.parsed.y, 0)}`
@@ -118,14 +145,19 @@ export function createForecastChart(resultat) {
                     }
                 },
                 scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            callback: (value) => formatCurrency(value, 0)
-                        }
-                    },
+                    y: axeEuros(),
                     x: {
-                        ticks: { maxRotation: 0, autoSkipPadding: 16 }
+                        grid: { display: false },
+                        ticks: {
+                            // Chart.js retirait lui-même une étiquette sur n, sans
+                            // savoir que la plupart sont vides : il gardait les
+                            // vides. On choisit donc les repères nous-mêmes.
+                            autoSkip: false,
+                            maxRotation: 0,
+                            callback: (_, i) => (reperes.has(points[i].mois)
+                                ? libelleMois(points[i].mois, resultat.horizonMois)
+                                : null)
+                        }
                     }
                 }
             }

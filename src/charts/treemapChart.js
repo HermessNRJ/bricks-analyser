@@ -9,74 +9,76 @@ import { formatCurrency, truncate, formatPercentage } from '../utils/formatters.
 import { couleur } from './theme.js';
 
 /**
- * Interpole entre deux couleurs RGB
- * @param {Array} color1 - [r, g, b]
- * @param {Array} color2 - [r, g, b]
- * @param {number} factor - 0 à 1
- * @returns {Array} [r, g, b]
+ * Lit une couleur « #rrggbb »
+ * @param {string} hexa - Couleur résolue depuis la feuille de style
+ * @returns {number[]} [r, g, b]
  */
-function interpolateColor(color1, color2, factor) {
-    return color1.map((channel, i) =>
-        Math.round(channel + factor * (color2[i] - channel))
-    );
+const composantes = (hexa) => [1, 3, 5].map(i => parseInt(hexa.slice(i, i + 2), 16));
+
+/**
+ * Luminance relative, au sens des règles de contraste
+ * @param {number[]} rvb - [r, g, b]
+ * @returns {number} Entre 0 et 1
+ */
+function luminance(rvb) {
+    const [r, v, b] = rvb.map(canal => {
+        const c = canal / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+
+    return 0.2126 * r + 0.7152 * v + 0.0722 * b;
 }
 
 /**
- * Obtenir la couleur selon le rendement annuel avec gradient continu
- * @param {number} yieldRate - Rendement annuel
- * @param {number} minYield - Rendement minimum du portefeuille
- * @param {number} maxYield - Rendement maximum du portefeuille
- * @returns {string} Couleur rgba
+ * Teinte d'une tuile, et l'encre qui s'y lit
+ *
+ * Une seule teinte, de plus en plus dense : le rendement est une quantité.
+ * L'ancien dégradé allait du rouge au vert et peignait en alerte des projets
+ * sains, alors que le rouge est réservé au risque partout ailleurs — et qu'un
+ * taux élevé n'est pas une bonne nouvelle en soi.
+ *
+ * @param {number} taux - Rendement annuel
+ * @param {number} min - Rendement minimum du portefeuille
+ * @param {number} max - Rendement maximum du portefeuille
+ * @returns {{fond: string, encre: string}} Couleurs utilisables par Chart.js
  */
-function getColorByYield(yieldRate, minYield, maxYield) {
-    // Points de couleur : Rouge → Orange → Jaune → Vert
-    const colorStops = [
-        [220, 53, 69],    // Rouge
-        [253, 126, 20],   // Orange
-        [255, 193, 7],    // Jaune
-        [40, 167, 69]     // Vert
-    ];
+export function teinteRendement(taux, min, max) {
+    const position = max > min ? Math.max(0, Math.min(1, (taux - min) / (max - min))) : 0.5;
+    const bas = composantes(couleur('--rendement-bas'));
+    const haut = composantes(couleur('--rendement-haut'));
+    const rvb = bas.map((canal, i) => Math.round(canal + position * (haut[i] - canal)));
 
-    // Normaliser le rendement entre 0 et 1
-    const range = maxYield - minYield;
-    if (range === 0) {
-        // Si tous les rendements sont identiques, utiliser la couleur du milieu
-        const [r, g, b] = colorStops[1];
-        return `rgba(${r}, ${g}, ${b}, 0.8)`;
-    }
+    const fond = luminance(rvb);
+    const surBlanc = 1.05 / (fond + 0.05);
+    const surNoir = (fond + 0.05) / 0.05;
 
-    const normalized = Math.max(0, Math.min(1, (yieldRate - minYield) / range));
-
-    // Déterminer entre quels points de couleur on se trouve
-    const numStops = colorStops.length;
-    const scaledPosition = normalized * (numStops - 1);
-    const stopIndex = Math.floor(scaledPosition);
-    const factor = scaledPosition - stopIndex;
-
-    // Gérer le cas où on est exactement au dernier point
-    if (stopIndex >= numStops - 1) {
-        const [r, g, b] = colorStops[numStops - 1];
-        return `rgba(${r}, ${g}, ${b}, 0.8)`;
-    }
-
-    // Interpoler entre les deux couleurs
-    const [r, g, b] = interpolateColor(
-        colorStops[stopIndex],
-        colorStops[stopIndex + 1],
-        factor
-    );
-
-    return `rgba(${r}, ${g}, ${b}, 0.8)`;
+    return { fond: `rgb(${rvb.join(', ')})`, encre: surBlanc >= surNoir ? '#ffffff' : '#000000' };
 }
 
 /**
- * Obtenir une couleur plus foncée pour la bordure
- * @param {string} color - Couleur rgba
- * @returns {string} Couleur plus foncée
+ * Raccourcit un nom à la largeur de sa tuile
+ *
+ * Mesuré, et non compté en caractères : le plugin centre un texte trop long et
+ * en coupait le début, si bien qu'on lisait « mmeuble Trois Fontaines ».
+ *
+ * @param {CanvasRenderingContext2D} ctx - Contexte de dessin
+ * @param {string} nom - Nom complet
+ * @param {number} largeur - Place disponible, en pixels
+ * @returns {string} Nom entier, raccourci, ou vide s'il n'en resterait rien
  */
-function getDarkerColor(color) {
-    // Convertir rgba en couleur plus foncée
-    return color.replace('0.8', '1');
+function ajuster(ctx, nom, largeur) {
+    if (ctx.measureText(nom).width <= largeur) {
+        return nom;
+    }
+
+    let taille = nom.length;
+
+    while (taille > 0 && ctx.measureText(`${nom.slice(0, taille).trimEnd()}…`).width > largeur) {
+        taille--;
+    }
+
+    // « Mais… » ou « Divi… » ne désignent personne : l'infobulle dira le nom
+    return taille >= 8 ? `${nom.slice(0, taille).trimEnd()}…` : '';
 }
 
 /**
@@ -117,6 +119,21 @@ function programmerRedessins(chart) {
             chart.update('none');
         }
     }, delai));
+}
+
+/**
+ * Chiffre les deux bouts de la légende
+ * @param {number} min - Rendement minimum du portefeuille
+ * @param {number} max - Rendement maximum du portefeuille
+ */
+function ecrireBornes(min, max) {
+    const ecrire = (id, taux) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = formatPercentage(taux);
+    };
+
+    ecrire('rendementMin', min);
+    ecrire('rendementMax', max);
 }
 
 /**
@@ -175,11 +192,16 @@ export function createTreemapChart(properties) {
         name: property.name,
         value: property.investment,
         property: property, // Stocker toute la propriété pour le tooltip
-        color: getColorByYield(property.yearlyReturn || 0, minYield, maxYield)
+        teinte: teinteRendement(property.yearlyReturn || 0, minYield, maxYield)
     }));
 
     // Trier par investissement décroissant pour un meilleur rendu
     treemapData.sort((a, b) => b.value - a.value);
+
+    // La propriété derrière une tuile ; rien pour les autres contextes du plugin
+    const tuile = contexte => (contexte.type === 'data' ? treemapData[contexte.dataIndex] : null);
+
+    ecrireBornes(minYield, maxYield);
 
     try {
         const chart = new Chart(ctx, {
@@ -196,64 +218,39 @@ export function createTreemapChart(properties) {
                     // thème sombre, un liseré blanc découpait la surface en
                     // grille lumineuse et mangeait les petites parcelles.
                     borderColor: couleur('--surface'),
-                    backgroundColor: (contexte) => {
-                        if (contexte.type !== 'data') return 'transparent';
-                        const dataIndex = contexte.dataIndex;
-                        const data = contexte.dataset.tree[dataIndex];
-                        return data ? data.color : 'rgba(102, 126, 234, 0.8)';
-                    },
-                    hoverBackgroundColor: (contexte) => {
-                        if (contexte.type !== 'data') return 'transparent';
-                        const dataIndex = contexte.dataIndex;
-                        const data = contexte.dataset.tree[dataIndex];
-                        return data ? getDarkerColor(data.color) : 'rgba(102, 126, 234, 1)';
-                    },
+                    backgroundColor: contexte => tuile(contexte)?.teinte.fond ?? 'transparent',
+                    hoverBackgroundColor: contexte => tuile(contexte)?.teinte.fond ?? 'transparent',
+                    hoverBorderColor: couleur('--ink'),
                     labels: {
                         display: true,
                         align: 'center',
                         position: 'middle',
-                        // Le libellé est posé sur une tuile saturée dans les
-                        // deux thèmes : il reste blanc.
-                        color: couleur('--sur-couleur'),
+                        color: contexte => tuile(contexte)?.teinte.encre ?? 'transparent',
                         font: {
                             size: 11,
-                            weight: 'bold'
+                            weight: '600'
                         },
                         padding: 4,
                         formatter: (contexte) => {
-                            if (contexte.type !== 'data') return '';
-                            const data = contexte.dataset.tree[contexte.dataIndex];
-                            if (!data) return '';
+                            const donnees = tuile(contexte);
+                            const element = contexte.chart.getDatasetMeta(contexte.datasetIndex)
+                                .data[contexte.dataIndex];
 
-                            // Accéder à l'élément rendu pour obtenir les dimensions
-                            try {
-                                const meta = contexte.chart.getDatasetMeta(contexte.datasetIndex);
-                                const element = meta.data[contexte.dataIndex];
-
-                                if (element && element.width && element.height) {
-                                    const area = element.width * element.height;
-
-                                    // Si très grand rectangle (>3000px²), afficher nom + montant
-                                    if (area > 3000) {
-                                        return [truncate(data.name, 30), formatCurrency(data.value, 0)];
-                                    }
-                                    // Si grand rectangle (>1500px²), afficher nom + montant court
-                                    else if (area > 1500) {
-                                        return [truncate(data.name, 20), formatCurrency(data.value, 0)];
-                                    }
-                                    // Si moyen rectangle (>600px²), afficher nom seulement
-                                    else if (area > 600) {
-                                        return truncate(data.name, 15);
-                                    }
-                                    // Sinon, ne rien afficher (trop petit)
-                                    return '';
-                                }
-                            } catch {
-                                // En cas d'erreur, ne rien faire
+                            if (!donnees || !(element?.width > 0)) {
+                                return '';
                             }
 
-                            // Par défaut lors du premier rendu, essayer d'afficher nom + montant
-                            return [truncate(data.name, 25), formatCurrency(data.value, 0)];
+                            const { ctx: dessin } = contexte.chart;
+                            dessin.save();
+                            dessin.font = `600 11px ${Chart.defaults.font.family}`;
+                            const nom = ajuster(dessin, donnees.name, element.width - 12);
+                            dessin.restore();
+
+                            if (!nom || element.height < 20) {
+                                return '';
+                            }
+
+                            return element.height < 36 ? nom : [nom, formatCurrency(donnees.value, 0)];
                         }
                     }
                 }]
@@ -287,12 +284,12 @@ export function createTreemapChart(properties) {
                                 const percentage = ((prop.investment / total) * 100).toFixed(1);
 
                                 return [
-                                    `💰 Investissement: ${formatCurrency(prop.investment)}`,
+                                    `Investissement : ${formatCurrency(prop.investment)}`,
                                     `Part du portefeuille : ${formatPercentage(Number(percentage))}`,
-                                    `🧱 Briques: ${prop.ownedBricks.toLocaleString()}`,
+                                    `Briques : ${prop.ownedBricks.toLocaleString('fr-FR')}`,
                                     `Rendement annuel : ${formatPercentage(prop.yearlyReturn)}`,
-                                    `💵 Revenus mensuels: ${formatCurrency(prop.monthlyRevenue)}`,
-                                    `📍 Adresse: ${truncate(prop.address, 40)}`
+                                    `Revenus nets par mois : ${formatCurrency(prop.monthlyRevenue)}`,
+                                    `Adresse : ${truncate(prop.address, 40)}`
                                 ];
                             }
                         }

@@ -55,8 +55,6 @@
     --fond-avenir: #2b2413;
     --fond-brut: #26221a;
 
-    --risque-median: #9bb055;
-
     /* Le dégradé de la carte, retourné comme le reste : sur papier de nuit,
        c'est la clarté qui pèse. L'ordre est le même — le dernier palier reste
        le ton du capital engagé — et le vide, en --surface-sunken, se creuse
@@ -80,7 +78,9 @@
     --graph-revenus-fond: rgba(87, 199, 199, 0.14);
     --graph-attendu: #97a2b3;
     --graph-impot: #ef6b83;
-    --graph-impot-fond: rgba(239, 107, 131, 0.2);
+    --graph-attente: #dcb24a;
+    --rendement-bas: #24372f;
+    --rendement-haut: #4fb589;
     --graph-autres: #7f8b98;
     --graph-investissement-fond: rgba(106, 166, 236, 0.12);
     --graph-parrainage-fond: rgba(79, 181, 137, 0.12);
