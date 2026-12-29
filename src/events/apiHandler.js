@@ -18,6 +18,7 @@ import {
 } from '../data/apiClient.js';
 import { traiterCollecte, decrireManques } from '../business/collecte.js';
 import { showError, ajouterMessage, hideError } from '../ui/modals.js';
+import { ouvrirPanneau } from '../ui/panneau.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { rafraichirStatuts } from './statusHandler.js';
 
@@ -97,6 +98,7 @@ export function setupAPIHandler() {
                 surAvancement: (texte) => { loadingMsg.textContent = texte; }
             });
 
+            ouvrirPanneau(false);
             ajouterMessage(decrireManques(compte.manquantes));
 
             // Ne pas laisser la session dans le DOM

@@ -31,7 +31,7 @@
     --ink: #e4eaf0;
     --ink-fort: #f2f6f9;
     --ink-muted: #9dabb8;
-    --ink-faint: #76858f;
+    --ink-faint: #8896a2;
     --rule: #2b353f;
     --rule-strong: #4a5967;
     --rule-faible: #232c35;
@@ -40,6 +40,7 @@
     --statut-actif: #4fb589;
     --statut-financement: #6aa6ec;
     --statut-avenir: #d4a13f;
+    --avenir-texte: #d4a13f;
     --statut-rembourse: #7f8b98;
 
     --alerte: #ef7059;

@@ -14,8 +14,10 @@
     --surface-sunken: #f4f6f8;
     --ink: #16202b;
     --ink-fort: #24333f;
-    --ink-muted: #5c6b77;
-    --ink-faint: #8797a3;
+    /* Les deux encres secondaires tiennent 4,5:1 jusque sur --paper : elles
+       portent des explications, pas du décor. */
+    --ink-muted: #465561;
+    --ink-faint: #5d6c78;
     --rule: #d7dee4;
     --rule-strong: #b9c4cd;
     --rule-faible: #eef1f4;
@@ -32,12 +34,14 @@
     --statut-actif: #1f6f4a;
     --statut-financement: #1d5fb0;
     --statut-avenir: #a97400;
+    /* Le même ambre, assez dense pour du texte sur --fond-avenir */
+    --avenir-texte: #8f6200;
     --statut-rembourse: #8b94a0;
 
     /* Le seul ton chaud : le risque */
     --alerte: #b3341f;
     --alerte-texte: #7d2416;
-    --alerte-faible: #a97400;
+    --alerte-faible: #8f6200;
     --alerte-fond: #fbf0ee;
     --alerte-faible-fond: #fdf6e6;
     --alerte-faible-texte: #6b4a00;
@@ -419,13 +423,20 @@ body {
 }
 
 /* Repliée une fois les données chargées : la saisie n'a plus à occuper l'écran */
-.upload-section.est-repliee .aide,
-.upload-section.est-repliee h2 {
+.upload-section.est-repliee:not(.est-rouverte) .aide,
+.upload-section.est-repliee:not(.est-rouverte) h2 {
     display: none;
 }
 
 .upload-section.est-repliee {
     padding: 14px 18px;
+}
+
+/* Rouvertes, les étapes se posent sous les commandes, séparées d'un trait */
+.upload-section.est-rouverte h2 {
+    margin-top: 16px;
+    padding-top: 18px;
+    border-top: var(--rule-width) solid var(--rule);
 }
 
 .session-ligne {
@@ -491,7 +502,7 @@ body {
     top: 50%;
     transform: translateY(-50%);
     font-family: var(--font-data);
-    font-size: 0.78rem;
+    font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
     color: var(--ink-faint);
 }
@@ -556,19 +567,21 @@ body {
 .voie-cookie {
     border-top: var(--rule-width) solid var(--rule-faible);
     padding-top: 16px;
-    margin-bottom: 18px;
 }
 
 .voie-cookie > summary {
     cursor: pointer;
     font-size: 0.9rem;
     color: var(--ink-muted);
+}
+
+.voie-cookie[open] > summary {
     margin-bottom: 12px;
 }
 
 /* Repliée une fois les données chargées, comme le reste de la saisie */
-.upload-section.est-repliee .voie-favori,
-.upload-section.est-repliee .voie-cookie {
+.upload-section.est-repliee:not(.est-rouverte) .voie-favori,
+.upload-section.est-repliee:not(.est-rouverte) .voie-cookie {
     display: none;
 }
 
@@ -790,7 +803,7 @@ input {
    qui dessine les séparateurs s'y voit comme un pavé. */
 .stats-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--rule-width);
     background: var(--rule);
     border: var(--rule-width) solid var(--rule);
@@ -802,12 +815,6 @@ input {
 .stat-card {
     background: var(--surface);
     padding: 18px 20px;
-}
-
-@media (min-width: 560px) {
-    .stats-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
 }
 
 @media (min-width: 900px) {
@@ -824,18 +831,15 @@ input {
 }
 
 .stat-label {
-    font-size: 0.72rem;
+    font-size: 0.80rem;
     color: var(--ink-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
     margin-top: 6px;
 }
 
 /* La part et le capital exposé, sous le chiffre principal */
 .stat-detail {
-    font-family: var(--font-data);
     font-variant-numeric: tabular-nums;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--ink-faint);
     margin-top: 6px;
     min-height: 1em;
@@ -860,14 +864,12 @@ input {
 }
 
 .stat-cliquable::after {
-    content: 'Voir →';
+    content: 'Voir';
     position: absolute;
     top: 16px;
     right: 18px;
-    font-size: 0.7rem;
+    font-size: 0.80rem;
     color: var(--ink-faint);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
 }
 
 /* En-tête de la bande d'incidents : le total y est rappelé pour que la somme
@@ -969,10 +971,8 @@ input {
 }
 
 .rendement-libelle {
-    font-size: 0.72rem;
+    font-size: 0.80rem;
     color: var(--ink-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
 }
 
 .rendement-taux {
@@ -1073,10 +1073,8 @@ input {
     grid-template-rows: 2.4em auto auto;
     gap: 5px;
     align-content: start;
-    font-size: 0.72rem;
+    font-size: 0.80rem;
     color: var(--ink-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     min-width: 0;
 }
 
@@ -1614,10 +1612,8 @@ select:hover {
     gap: 5px;
     flex: 1 1 200px;
     max-width: 320px;
-    font-size: 0.72rem;
+    font-size: 0.80rem;
     color: var(--ink-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
 }
 
 .geo-lieux-entete input[type="search"] {
@@ -1799,10 +1795,8 @@ select:hover {
     display: flex;
     flex-direction: column;
     gap: 5px;
-    font-size: 0.72rem;
+    font-size: 0.80rem;
     color: var(--ink-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     min-width: 0;
 }
 
@@ -1951,9 +1945,7 @@ select:hover {
 
 .property-details dt {
     color: var(--ink-muted);
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-size: 0.80rem;
 }
 
 .property-details dd {
@@ -1973,10 +1965,8 @@ select:hover {
 
 .badge-statut {
     display: inline-block;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     padding: 2px 7px;
     border-radius: 3px;
     vertical-align: 2px;
@@ -2009,7 +1999,7 @@ select:hover {
 .property-upcoming:hover { border-left-color: var(--statut-avenir); }
 .property-upcoming .badge-statut {
     background: var(--fond-avenir);
-    color: var(--statut-avenir);
+    color: var(--avenir-texte);
 }
 
 /* Propriété mise en avant par un clic sur le mur */
@@ -2617,9 +2607,7 @@ details.alertes > summary:hover {
 }
 
 .tableau-revenus thead th {
-    font-size: 0.74rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 0.80rem;
     color: var(--ink-muted);
     font-weight: 600;
     border-bottom-width: 2px;
@@ -2760,10 +2748,8 @@ details.alertes > summary:hover {
 }
 
 .versement-pastille {
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     padding: 2px 7px;
     border-radius: 3px;
     white-space: nowrap;
@@ -2771,7 +2757,7 @@ details.alertes > summary:hover {
 
 .versement-pastille.est-verse { background: var(--fond-actif); color: var(--statut-actif); }
 .versement-pastille.est-manquant { background: var(--alerte-fond); color: var(--alerte); }
-.versement-pastille.est-attendu { background: var(--fond-avenir); color: var(--statut-avenir); }
+.versement-pastille.est-attendu { background: var(--fond-avenir); color: var(--avenir-texte); }
 .versement-pastille.est-solde { background: var(--surface-sunken); color: var(--statut-rembourse); }
 
 .versement-montant {
@@ -2973,4 +2959,58 @@ details.alertes > summary:hover {
     font-family: var(--font-data);
     font-variant-numeric: tabular-nums;
     color: var(--ink-fort);
+}
+
+/* --------------------------------------------------------------------------
+   Téléphone : moins à dérouler
+
+   Le registre y faisait quinze mille pixels pour vingt-quatre fiches. La photo
+   passe en bandeau, et les hauteurs réservées pour aligner des fiches voisines
+   tombent : sur une seule colonne, il n'y a pas de voisine.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+    .commandes-donnees {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: stretch;
+    }
+
+    .commandes-donnees .bouton {
+        padding-inline: 8px;
+        white-space: normal;
+    }
+
+    .commandes-donnees .export-etat:empty {
+        display: none;
+    }
+
+    /* Le bouton passe sous la phrase : le numéro reste avec elle */
+    .favori-etapes li::before {
+        top: 8px;
+        transform: none;
+    }
+
+    .property-thumbnail {
+        aspect-ratio: 4 / 1;
+    }
+
+    .property-name,
+    .property-adresse {
+        min-height: 0;
+    }
+
+    .stat-card {
+        padding: 14px;
+    }
+
+    .stat-value {
+        font-size: 1.25rem;
+    }
+
+    /* Sur deux colonnes, « Voir » toucherait le chiffre ; la tuile entière
+       reste le bouton. */
+    .stat-cliquable::after {
+        content: none;
+    }
 }

@@ -351,6 +351,7 @@ src/
 │   ├── carte.js             # Choroplèthe des départements, chargée au dépliage
 │   ├── favori.js            # Emballe l'extracteur en lien à glisser
 │   ├── geographie.js        # La section repliable, dessinée au premier dépliage
+│   ├── panneau.js           # Étapes de collecte, repliées puis rouvertes
 │   ├── uiUpdater.js         # Point d'entrée du rendu, mur, bilan, projections
 │   ├── tuiles.js            # Chiffres clés, rendement annualisé, incidents
 │   ├── registre.js          # L'état de la liste, et lui seul

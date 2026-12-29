@@ -27,6 +27,7 @@ import {
     updatePropertySortAndFilter, showResults, setSearch, changePage,
     allerALaPage, setTaillePage, taillePageCourante
 } from '../ui/uiUpdater.js';
+import { setupPanneau, montrerCommandes } from '../ui/panneau.js';
 import { afficherAgeDonnees } from '../ui/dataAge.js';
 import { lirePreference } from '../core/preferences.js';
 
@@ -44,6 +45,7 @@ function initializeApp() {
     // Configurer tous les gestionnaires d'événements
     setupAPIHandler();
     setupFichierHandler();
+    setupPanneau();
     setupScrollToTop();
     setupSommaire();
     setupVersion();
@@ -344,6 +346,8 @@ async function loadInitialData() {
             logger.info(LOG_CATEGORIES.EVENT, 'Cached data loaded and displayed');
         } catch (err) {
             logger.error(LOG_CATEGORIES.EVENT, 'Error loading cached data', err);
+            // Des données illisibles doivent au moins pouvoir s'effacer
+            montrerCommandes(['resetCacheBtn']);
         }
     } else {
         logger.info(LOG_CATEGORIES.EVENT, 'No cached data found');

@@ -10,6 +10,7 @@
  * d'événements n'aient qu'un module à connaître.
  */
 
+import { montrerCommandes } from './panneau.js';
 import { formatCurrency, formatNumber, formatMonthName, formatPercentage } from '../utils/formatters.js';
 import { getCurrentMonthYYYYMM, addMonthsToYYYYMM } from '../utils/dateHelpers.js';
 import { escapeHtml } from '../utils/html.js';
@@ -245,7 +246,8 @@ export function showResults() {
     }
 
     // L'export n'a de sens qu'à partir d'ici : il capture ce qui est à l'écran.
-    document.getElementById('exportBtn')?.classList.remove('hidden');
+    // Le reste des commandes non plus n'a rien à faire sur une page vide.
+    montrerCommandes();
 
     // Une fois les données à l'écran, le panneau de saisie se replie
     const upload = document.getElementById('uploadSection');

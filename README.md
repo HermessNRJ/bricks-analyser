@@ -54,7 +54,10 @@ Trois gestes, et rien à copier :
    barre de favoris.
 2. Ouvrez `app.bricks.co`, connectez-vous, puis **cliquez ce favori**. Il lit vos données
    sur place et écrit un fichier `bricks-AAAA-MM-JJ-HHMM.json`.
-3. **Déposez ce fichier** sur l'analyseur.
+3. **Déposez ce fichier** n'importe où sur l'analyseur.
+
+Pour les fois suivantes, **Mettre à jour les données** rouvre ces étapes ; le favori déjà posé
+ressert tel quel.
 
 Les données s'affichent et sont conservées dans le localStorage pour les visites suivantes.
 

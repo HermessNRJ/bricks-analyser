@@ -58,6 +58,20 @@
         </header>
 
         <section class="upload-section" id="uploadSection" aria-labelledby="titreSession">
+            <!-- En tête, et cachées tant qu'il n'y a pas de données : à la première
+                 visite il n'y a rien à vérifier, à exporter ni à effacer. Ensuite,
+                 le premier bouton rouvre les étapes juste dessous sans se déplacer.
+                 src/ui/panneau.js les découvre. -->
+            <div class="session-ligne commandes-donnees">
+                <button type="button" id="majDonneesBtn" class="bouton bouton-principal hidden"
+                        aria-expanded="false" aria-controls="etapesCollecte">Mettre à jour les données</button>
+                <button id="refreshStatusBtn" class="bouton bouton-secondaire hidden">Vérifier les statuts</button>
+                <button id="exportBtn" class="bouton bouton-secondaire hidden"
+                        title="Enregistrer le tableau de bord dans un fichier HTML autonome">Exporter le tableau</button>
+                <button id="resetCacheBtn" class="bouton bouton-danger hidden">Effacer les données locales</button>
+                <span class="export-etat" id="exportEtat" role="status"></span>
+            </div>
+
             <h2 id="titreSession">Charger vos données</h2>
 
             <div id="error" class="error hidden" role="alert"></div>
@@ -67,14 +81,14 @@
                  peut le lire — mais depuis app.bricks.co le navigateur l'attache
                  lui-même. Un script exécuté là-bas n'a donc rien à extraire, et
                  la session ne quitte jamais l'onglet qui la détenait. -->
-            <div class="voie-favori">
+            <div class="voie-favori" id="etapesCollecte">
                 <!-- Numéroté parce que c'en est vraiment une : le premier pas ne
                      se fait qu'une fois, le deuxième se fait ailleurs, et le
                      troisième revient à chaque mise à jour. Les présenter côte à
                      côte laissait croire à deux boutons interchangeables. -->
                 <ol class="favori-etapes">
                     <li>
-                        <span class="favori-dit">Glissez ce lien dans votre barre de favoris</span>
+                        <span class="favori-dit">Glissez ce lien dans votre barre de favoris, s'il n'y est pas déjà</span>
                         <a id="favoriCollecte" class="favori" href="#" aria-disabled="true">Collecter mes données Bricks</a>
                     </li>
                     <li>
@@ -82,8 +96,8 @@
                         Il y lit vos données et écrit un fichier.</span>
                     </li>
                     <li>
-                        <span class="favori-dit">Déposez ce fichier sur cette page</span>
-                        <label class="bouton bouton-secondaire" for="collecteFichier">ou ouvrez-le…</label>
+                        <span class="favori-dit">Déposez ce fichier n'importe où sur cette page</span>
+                        <label class="bouton bouton-secondaire" for="collecteFichier">Choisir le fichier</label>
                         <input type="file" id="collecteFichier" accept="application/json,.json" class="sr-only">
                     </li>
                 </ol>
@@ -113,16 +127,6 @@
                 </div>
             </details>
 
-            <div class="session-ligne">
-                <button id="refreshStatusBtn" class="bouton bouton-secondaire">Vérifier les statuts</button>
-                <!-- Caché tant qu'il n'y a rien à exporter : proposer d'emporter
-                     un tableau vide n'aurait aucun sens. src/ui/uiUpdater.js le
-                     découvre en même temps que les résultats. -->
-                <button id="exportBtn" class="bouton bouton-secondaire hidden"
-                        title="Enregistrer le tableau de bord dans un fichier HTML autonome">Exporter le tableau</button>
-                <button id="resetCacheBtn" class="bouton bouton-danger">Effacer les données locales</button>
-                <span class="export-etat" id="exportEtat" role="status"></span>
-            </div>
             <!-- Le chargement complet enchaîne cinq appels et peut durer une
                  minute. Annoncé au fil du texte, il défilait hors de l'écran dès
                  que l'utilisateur descendait, et le tableau à moitié rempli
