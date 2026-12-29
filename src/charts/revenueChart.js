@@ -5,18 +5,10 @@
 import { state } from '../core/state.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { couleur } from './theme.js';
+import { axeEuros, axeMois, entreesLegende, euros, nommerMois, proportion, titreMois } from './axes.js';
 
 /** Trait de l'attendu : présent mais en retrait, le perçu restant le sujet */
 const couleurAttendu = () => couleur('--graph-attendu');
-
-/**
- * Formate un montant en euros
- * @param {number} montant - Montant à formater
- * @returns {string} Montant en euros, à la française
- */
-function euros(montant) {
-    return montant.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-}
 
 /**
  * Crée le graphique d'évolution des revenus nets
@@ -87,7 +79,7 @@ export function createRevenueChart(netRevenueData, { reel = false, moisPartiel =
                     data: data,
                     borderColor: teinte,
                     backgroundColor: couleur('--graph-revenus-fond'),
-                    borderWidth: 3,
+                    borderWidth: 2,
                     fill: true,
                     tension: 0.1,
                     pointBackgroundColor: (context) =>
@@ -95,7 +87,11 @@ export function createRevenueChart(netRevenueData, { reel = false, moisPartiel =
                     pointBorderColor: (context) =>
                         context.dataIndex === indexPartiel ? teinte : couleur('--surface'),
                     pointBorderWidth: 2,
-                    pointRadius: 4,
+                    // Un point par mois sur trois ans fait une chenille ; seul le
+                    // mois inachevé garde le sien, parce qu'il a quelque chose à dire
+                    pointRadius: (context) =>
+                        labels.length <= 14 || context.dataIndex === indexPartiel ? 4 : 0,
+                    pointHoverRadius: 5,
                     segment: {
                         borderDash: (context) =>
                             context.p1DataIndex === indexPartiel ? [5, 4] : undefined
@@ -114,17 +110,21 @@ export function createRevenueChart(netRevenueData, { reel = false, moisPartiel =
                     pointBackgroundColor: couleur('--surface'),
                     pointBorderColor: couleurAttendu(),
                     pointBorderWidth: 2,
-                    pointRadius: 3,
+                    pointRadius: 0,
+                    pointHoverRadius: 4,
                     order: 0
                 }] : [])
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
+                aspectRatio: proportion(),
+                interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { display: true, position: 'top' },
+                    legend: { display: true, position: 'top', align: 'start', labels: { generateLabels: entreesLegende } },
                     tooltip: {
                         callbacks: {
+                            title: titreMois,
                             label: function(context) {
                                 const montant = euros(context.parsed.y);
                                 const suffixe = context.dataIndex === indexPartiel ? ' (mois en cours)' : '';
@@ -153,14 +153,8 @@ export function createRevenueChart(netRevenueData, { reel = false, moisPartiel =
                     }
                 },
                 scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            callback: function(value) {
-                                return euros(value);
-                            }
-                        }
-                    }
+                    x: axeMois(),
+                    y: axeEuros()
                 }
             }
         });
@@ -208,11 +202,11 @@ function majNoteRevenus(reel, moisPartiel, debutComparaison, ecart) {
     const phrases = ['Trait plein : ce que Bricks a réellement versé, prélèvement déduit.'];
 
     if (debutComparaison) {
-        phrases.push(`Pointillé : ce que le portefeuille aurait dû verser au taux affiché. La comparaison ne remonte pas avant ${moisEnClair(debutComparaison)} : plus tôt, elle sous-estimerait, les projets remboursés depuis n'y figurant plus alors qu'ils versaient à l'époque.`);
+        phrases.push(`Pointillé : ce que le portefeuille aurait dû verser au taux affiché. La comparaison ne remonte pas avant ${nommerMois(debutComparaison, 'long')} : plus tôt, elle sous-estimerait, les projets remboursés depuis n'y figurant plus alors qu'ils versaient à l'époque.`);
     }
 
     if (ecart && ecart.manque > 0) {
-        phrases.push(`En ${moisEnClair(ecart.mois)} : ${euros(ecart.percu)} perçus pour ${euros(ecart.attendu)} attendus, soit ${euros(ecart.manque)} manquants.`);
+        phrases.push(`En ${nommerMois(ecart.mois, 'long')} : ${euros(ecart.percu)} perçus pour ${euros(ecart.attendu)} attendus, soit ${euros(ecart.manque)} manquants.`);
     }
 
     if (moisPartiel) {
@@ -220,16 +214,4 @@ function majNoteRevenus(reel, moisPartiel, debutComparaison, ecart) {
     }
 
     note.textContent = phrases.join(' ');
-}
-
-/**
- * Écrit un mois YYYY-MM en toutes lettres
- * @param {string} mois - Mois au format YYYY-MM
- * @returns {string} Mois et année en français
- */
-function moisEnClair(mois) {
-    const [annee, index] = mois.split('-').map(Number);
-    const date = new Date(annee, index - 1, 1);
-
-    return date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 }

@@ -324,6 +324,7 @@ src/
 │   └── walletHistory.js     # Journal des mouvements : capital remboursé
 ├── charts/           # Gestion des graphiques
 │   ├── arrieresChart.js     # Coupons manqués et pénalités, cumulés
+│   ├── axes.js              # Mois, montants et légendes, communs à tous
 │   ├── chartManager.js      # Gestionnaire principal
 │   ├── forecastChart.js     # Projection du simulateur
 │   ├── investmentChart.js   # Évolution de l'investissement
@@ -351,6 +352,7 @@ src/
 │   ├── carte.js             # Choroplèthe des départements, chargée au dépliage
 │   ├── favori.js            # Emballe l'extracteur en lien à glisser
 │   ├── geographie.js        # La section repliable, dessinée au premier dépliage
+│   ├── panneau.js           # Étapes de collecte, repliées puis rouvertes
 │   ├── uiUpdater.js         # Point d'entrée du rendu, mur, bilan, projections
 │   ├── tuiles.js            # Chiffres clés, rendement annualisé, incidents
 │   ├── registre.js          # L'état de la liste, et lui seul

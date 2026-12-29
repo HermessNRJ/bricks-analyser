@@ -11,8 +11,11 @@
  * elle ne donne accès à rien, et elle s'efface. La page le dit à l'écran.
  */
 
-import { validerEnveloppe, traiterCollecte } from '../business/collecte.js';
-import { showError, hideError } from '../ui/modals.js';
+import {
+    validerEnveloppe, traiterCollecte, decrireManques, FAVORI_ANCIEN
+} from '../business/collecte.js';
+import { showError, ajouterMessage, hideError } from '../ui/modals.js';
+import { ouvrirPanneau } from '../ui/panneau.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { rafraichirStatuts } from './statusHandler.js';
 
@@ -59,6 +62,12 @@ async function chargerFichier(fichier, avancer) {
         });
 
         avancer('');
+        ouvrirPanneau(false);
+        ajouterMessage(decrireManques(compte.manquantes));
+
+        if (!enveloppe.signaleLesManques) {
+            ajouterMessage(FAVORI_ANCIEN);
+        }
 
         // Les statuts officiels ne sont pas dans le fichier : projects.bricks.co
         // n'accepte pas d'être appelé depuis app.bricks.co. Ils passent par le
@@ -108,29 +117,44 @@ export function setupFichierHandler() {
         champ.value = '';
     });
 
-    // Glisser-déposer : le geste naturel juste après un téléchargement
-    if (zone) {
-        ['dragenter', 'dragover'].forEach(nom => {
-            zone.addEventListener(nom, (evenement) => {
+    // Glisser-déposer sur la page entière : une fois le tableau affiché, la
+    // section est repliée et n'offre plus qu'une bande à viser. Seuls les
+    // fichiers comptent — tirer le lien du favori traverse aussi la page.
+    const porteUnFichier = (evenement) =>
+        Array.from(evenement.dataTransfer?.types || []).includes('Files');
+    const signaler = (actif) => zone?.classList.toggle('depot-actif', actif);
+
+    ['dragenter', 'dragover'].forEach(nom => {
+        document.addEventListener(nom, (evenement) => {
+            if (porteUnFichier(evenement)) {
                 evenement.preventDefault();
-                zone.classList.add('depot-actif');
-            });
-        });
-
-        ['dragleave', 'drop'].forEach(nom => {
-            zone.addEventListener(nom, () => zone.classList.remove('depot-actif'));
-        });
-
-        zone.addEventListener('drop', async (evenement) => {
-            evenement.preventDefault();
-
-            const fichier = evenement.dataTransfer?.files?.[0];
-
-            if (fichier) {
-                await chargerFichier(fichier, avancer);
+                signaler(true);
             }
         });
-    }
+    });
+
+    // « dragleave » se déclenche à chaque élément traversé ; sans élément
+    // d'arrivée, c'est la fenêtre que l'on quitte.
+    document.addEventListener('dragleave', (evenement) => {
+        if (!evenement.relatedTarget) {
+            signaler(false);
+        }
+    });
+
+    document.addEventListener('drop', async (evenement) => {
+        if (!porteUnFichier(evenement)) {
+            return;
+        }
+
+        evenement.preventDefault();
+        signaler(false);
+
+        const fichier = evenement.dataTransfer.files[0];
+
+        if (fichier) {
+            await chargerFichier(fichier, avancer);
+        }
+    });
 
     logger.debug(LOG_CATEGORIES.EVENT, 'Collection file handler configured');
 }

@@ -40,6 +40,7 @@ import { state } from '../core/state.js';
 import { moyenneVersements } from '../business/apports.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { couleur } from './theme.js';
+import { axeEuros, axeMois, entreesLegende, euros, eurosAxe, proportion, titreMois } from './axes.js';
 
 /** Une couleur par source, reprises du système visuel de l'application */
 const sources = () => [
@@ -87,7 +88,7 @@ const repereMoyenne = {
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
 
-        const texte = `moyenne ${Math.round(moyenne).toLocaleString('fr-FR')}€`;
+        const texte = `moyenne ${eurosAxe(Math.round(moyenne))}`;
         const largeur = ctx.measureText(texte).width;
 
         ctx.fillStyle = couleur('--graph-etiquette-fond');
@@ -157,49 +158,30 @@ export function createOrigineFondsChart(origine, { apportsConnus = true } = {}) 
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
+                aspectRatio: proportion(),
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { display: true, position: 'bottom' },
+                    legend: { display: true, position: 'top', align: 'start', labels: { generateLabels: entreesLegende } },
                     repereMoyenne: { valeur: apportsConnus ? moyenneApports : 0 },
                     tooltip: {
                         callbacks: {
+                            title: titreMois,
                             // Une source à zéro n'apprend rien : on ne l'écrit pas
                             label: context => context.parsed.y > 0
-                                ? `${context.dataset.label} : ${context.parsed.y.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}€`
+                                ? `${context.dataset.label} : ${euros(context.parsed.y)}`
                                 : null,
                             footer: articles => {
                                 const total = articles.reduce((somme, a) => somme + a.parsed.y, 0);
                                 return total > 0
-                                    ? `Entré ce mois-là : ${total.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}€`
+                                    ? `Entré ce mois-là : ${euros(total)}`
                                     : 'Rien versé ce mois-là';
                             }
                         }
                     }
                 },
                 scales: {
-                    x: {
-                        stacked: true,
-                        grid: { display: false },
-                        ticks: {
-                            // 33 mois d'étiquettes se chevauchent : une sur trois suffit.
-                            // maxRotation à 0 forçait des étiquettes horizontales qui se
-                            // chevauchaient dès que le graphique passait sous ~500 px
-                            // (mobile) : autoSkip ne pouvait alors plus les espacer qu'en
-                            // sacrifiant leur lisibilité. Autoriser la rotation, comme le
-                            // fait déjà « Évolution de l'investissement », lui laisse une
-                            // marge de manœuvre supplémentaire.
-                            autoSkip: true,
-                            maxRotation: 50,
-                            maxTicksLimit: 8
-                        }
-                    },
-                    y: {
-                        stacked: true,
-                        beginAtZero: true,
-                        ticks: {
-                            callback: value => `${value.toLocaleString('fr-FR')}€`
-                        }
-                    }
+                    x: { ...axeMois(), stacked: true },
+                    y: { ...axeEuros(), stacked: true }
                 }
             }
         });
@@ -241,15 +223,11 @@ function majNote(origine, apportsConnus, labels) {
     const verse = somme('apports');
     const offert = somme('parrainage') + somme('boost');
 
-    const euros = (montant, decimales = 2) => montant.toLocaleString('fr-FR', {
-        minimumFractionDigits: decimales, maximumFractionDigits: decimales
-    });
-
     const phrases = ['Chaque barre est un mois : l\'argent entré, non le cumul depuis l\'origine.'];
 
     if (verse > 0) {
-        phrases.push(`Sur la période affichée, Bricks vous a offert ${euros(offert)}€`
-            + ` pour ${euros(verse, 0)}€ versés de votre poche.`);
+        phrases.push(`Sur la période affichée, Bricks vous a offert ${euros(offert)}`
+            + ` pour ${eurosAxe(Math.round(verse))} versés de votre poche.`);
     }
 
     phrases.push('Le solde boosté se compte en centimes : il ne se voit pas à cette échelle,'

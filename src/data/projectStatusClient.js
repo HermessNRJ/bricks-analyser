@@ -10,6 +10,7 @@
  * pour ce projet : c'est une réponse utile, pas une erreur.
  */
 
+import { aConnuUnIncident } from '../business/riskAnalysis.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 
 const BASE = '/projects-api/api';
@@ -38,6 +39,77 @@ const ECHEANCES_DUES = ['unpaid', 'pending_penalties', 'regularized'];
  *  pas marteler l'API de Bricks. */
 export const CONCURRENCE = 5;
 
+/** Tentatives par appel quand Bricks demande d'attendre */
+const TENTATIVES = 4;
+
+/** Attente quand un refus ne dit pas pour combien de temps, et plafond, en ms */
+const ATTENTE_DEFAUT = 60_000;
+const ATTENTE_MAX = 120_000;
+
+/** Aucun appel ne part avant cet instant ; commun à tous les travailleurs */
+let repriseA = 0;
+
+/** Prévenu quand une pause commence, avec sa durée en secondes */
+let surPause = null;
+
+/**
+ * Lit ce que la réponse dit du quota, et suspend les appels s'il est épuisé
+ *
+ * Bricks accorde 120 appels par minute et l'annonce à chaque réponse :
+ * « ratelimit: "120-in-1min"; r=119; t=60 » — il en reste 119, remise à zéro
+ * dans 60 secondes. S'arrêter avant le refus coûte la même attente, sans
+ * perdre d'appel.
+ *
+ * @param {Response} response - Réponse reçue
+ */
+function respecterQuota(response) {
+    const entete = nom => response.headers?.get?.(nom) || '';
+    const quota = entete('ratelimit');
+    const reste = Number(quota.match(/\br=(\d+)/)?.[1] ?? NaN);
+    const secondes = Number(entete('retry-after') || quota.match(/\bt=(\d+)/)?.[1] || NaN);
+    const refuse = response.status === 429;
+
+    if (!refuse && !(reste < CONCURRENCE)) {
+        return;
+    }
+
+    const attente = Math.min(secondes > 0 ? secondes * 1000 : ATTENTE_DEFAUT, ATTENTE_MAX);
+    const reprise = Date.now() + attente;
+
+    if (reprise > repriseA) {
+        const dejaEnPause = repriseA > Date.now();
+        repriseA = reprise;
+
+        if (!dejaEnPause && surPause) {
+            surPause(Math.ceil(attente / 1000));
+        }
+    }
+}
+
+/**
+ * GET sur le suivi, qui attend son tour quand Bricks le demande
+ * @param {string} url - Adresse relayée
+ * @returns {Promise<Response>} Dernière réponse reçue
+ */
+async function demander(url) {
+    let response;
+
+    for (let essai = 0; essai < TENTATIVES; essai++) {
+        while (repriseA > Date.now()) {
+            await new Promise(suite => { setTimeout(suite, repriseA - Date.now()); });
+        }
+
+        response = await fetch(url, { method: 'GET', headers: { 'Accept': 'application/json' } });
+        respecterQuota(response);
+
+        if (response.status !== 429) {
+            break;
+        }
+    }
+
+    return response;
+}
+
 /**
  * Récupère le suivi d'échéances d'un projet
  * @param {string} projectId - Identifiant du projet
@@ -46,10 +118,7 @@ export const CONCURRENCE = 5;
  */
 export async function fetchProjectStatus(projectId) {
     try {
-        const response = await fetch(`${BASE}/projects/${encodeURIComponent(projectId)}/echeances-investors`, {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' }
-        });
+        const response = await demander(`${BASE}/projects/${encodeURIComponent(projectId)}/echeances-investors`);
 
         // Pas de page de suivi : le projet ne connaît aucun incident
         if (response.status === 404) {
@@ -135,17 +204,16 @@ const LONGUEUR_ACTUALITE = 600;
  * le détail des démarches, des retards et des relances.
  *
  * @param {string} projectId - Identifiant du projet
- * @returns {Promise<Array>} Actualités { date, texte }, vide si indisponible
+ * @returns {Promise<Array|null>} Actualités { date, texte }, null si non lues
  */
 export async function fetchProjectActivities(projectId) {
     try {
-        const response = await fetch(
-            `${BASE}/project-activities/public/${encodeURIComponent(projectId)}?limit=${ACTUALITES_GARDEES}`,
-            { method: 'GET', headers: { 'Accept': 'application/json' } }
+        const response = await demander(
+            `${BASE}/project-activities/public/${encodeURIComponent(projectId)}?limit=${ACTUALITES_GARDEES}`
         );
 
         if (!response.ok) {
-            return [];
+            return null;
         }
 
         const data = await response.json();
@@ -160,24 +228,28 @@ export async function fetchProjectActivities(projectId) {
 
     } catch (err) {
         logger.warn(LOG_CATEGORIES.API, 'Project activities request errored', { projectId, err });
-        return [];
+        return null;
     }
 }
 
 /**
  * Indique si un contentieux est ouvert sur un projet
  * @param {string} projectId - Identifiant du projet
- * @returns {Promise<boolean>} true si une procédure contentieuse est active
+ * @returns {Promise<boolean|null>} true si une procédure contentieuse est active,
+ *   null si on n'a pas pu le savoir — ce n'est pas la même chose que « non »
  */
 export async function fetchProjectContentieux(projectId) {
     try {
-        const response = await fetch(
-            `${BASE}/projects/${encodeURIComponent(projectId)}/contentieux-investors`,
-            { method: 'GET', headers: { 'Accept': 'application/json' } }
+        const response = await demander(
+            `${BASE}/projects/${encodeURIComponent(projectId)}/contentieux-investors`
         );
 
-        if (!response.ok) {
+        if (response.status === 404) {
             return false;
+        }
+
+        if (!response.ok) {
+            return null;
         }
 
         const data = await response.json();
@@ -185,7 +257,7 @@ export async function fetchProjectContentieux(projectId) {
 
     } catch (err) {
         logger.warn(LOG_CATEGORIES.API, 'Contentieux request errored', { projectId, err });
-        return false;
+        return null;
     }
 }
 
@@ -225,12 +297,16 @@ async function parLots(elements, traitement, concurrence, surAvancement) {
  *
  * Trois phases, chacune restreinte aux projets qu'elle concerne :
  *  1. les échéances, pour tous ;
- *  2. les actualités, pour ceux qui ont un dossier de suivi ;
+ *  2. les actualités, pour ceux où un incident est ouvert ou l'a été. Bricks
+ *     ouvre désormais une page de suivi à presque tous les projets : l'avoir
+ *     ne suffit plus, et les demander toutes épuiserait le quota pour rien ;
  *  3. le contentieux, pour ceux déclarés en défaut — il ne survient pas ailleurs.
  *
  * @param {string[]} projectIds - Identifiants à interroger
  * @param {Object} [options]
  * @param {Function} [options.onProgress] - Appelé avec (faits, total, phase)
+ * @param {Function} [options.onPause] - Appelé avec la durée en secondes quand
+ *   Bricks demande d'attendre
  * @param {number} [options.concurrence] - Appels simultanés
  * @param {Function} [options.fetcher] - Injection pour les tests (échéances)
  * @param {Function} [options.fetcherActualites] - Injection pour les tests
@@ -240,6 +316,7 @@ async function parLots(elements, traitement, concurrence, surAvancement) {
 export async function fetchProjectStatuses(projectIds, options = {}) {
     const {
         onProgress,
+        onPause = null,
         concurrence = CONCURRENCE,
         fetcher = fetchProjectStatus,
         fetcherActualites = fetchProjectActivities,
@@ -248,6 +325,7 @@ export async function fetchProjectStatuses(projectIds, options = {}) {
 
     const ids = [...new Set(projectIds || [])];
     const statuts = {};
+    surPause = onPause;
 
     let faits = 0;
     const avancer = (phase, total) => () => {
@@ -262,22 +340,22 @@ export async function fetchProjectStatuses(projectIds, options = {}) {
         const resultat = await fetcher(id);
 
         // Une erreur ponctuelle ne doit pas être mémorisée comme « sain » :
-        // on l'omet, l'analyse retombera sur le texte des alertes.
+        // on l'omet, et l'appelant garde le dernier statut connu.
         if (!resultat.erreur) {
             statuts[id] = resultat;
         }
     }, concurrence, avancer('échéances', ids.length));
 
-    const avecSuivi = Object.values(statuts).filter(s => s.suivi).map(s => s.id);
+    const avecIncident = Object.values(statuts).filter(aConnuUnIncident).map(s => s.id);
     const enDefaut = Object.values(statuts)
         .filter(s => s.suivi && String(s.statut || '').toLowerCase() === 'defaulted')
         .map(s => s.id);
 
-    const total = ids.length + avecSuivi.length + enDefaut.length;
+    const total = ids.length + avecIncident.length + enDefaut.length;
     faits = ids.length;
 
     // Phase 2 : les actualités, là où il y a quelque chose à raconter
-    await parLots(avecSuivi, async (id) => {
+    await parLots(avecIncident, async (id) => {
         statuts[id].actualites = await fetcherActualites(id);
     }, concurrence, avancer('actualités', total));
 
@@ -289,7 +367,7 @@ export async function fetchProjectStatuses(projectIds, options = {}) {
     logger.info(LOG_CATEGORIES.API, 'Project statuses fetched', {
         demandes: ids.length,
         obtenus: Object.keys(statuts).length,
-        avecActualites: avecSuivi.length,
+        avecActualites: avecIncident.length,
         contentieuxVerifies: enDefaut.length
     });
 

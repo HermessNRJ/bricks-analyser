@@ -98,6 +98,11 @@ précédent ne recompte pas ses lignes, et un lot entièrement déjà vu arrête
 lieu de relire les mêmes cent lignes jusqu'au garde-fou. Les doublons écartés sont
 journalisés.
 
+Une lecture interrompue rend `null`, jamais les lots déjà obtenus : un journal tronqué a
+l'air complet et remplacerait l'historique enregistré. Il en va de même des alertes, des
+revenus et des projets en cours. L'application garde alors ce qu'elle avait et nomme à
+l'écran ce qui manque.
+
 ### Deux sources pour le capital remboursé
 
 Le journal nomme chaque remboursement ; l'état de compte le laisse deviner, par le
@@ -147,11 +152,26 @@ que du texte libre :
   plus avancé d'une procédure. Il prime sur tout autre signal.
 
 La récupération se fait en trois phases, chacune restreinte aux projets concernés : les
-échéances pour tous, les actualités pour ceux qui ont un dossier de suivi, le contentieux
+échéances pour tous, les actualités pour ceux qui ont connu un incident, le contentieux
 pour les seuls projets en défaut — il ne survient pas ailleurs.
 
 Cet hôte est relayé sous `/projects-api`, avec le même traitement Cloudflare. Ces appels
 **n'exigent aucune authentification** : seule la protection Cloudflare impose le proxy.
+
+Bricks ouvre désormais une page de suivi à presque tous les projets, sains compris. L'avoir
+ne vaut donc plus signalement : seuls comptent le statut `defaulted`, les échéances encore
+dues et le contentieux.
+
+**Quota : 120 appels par minute**, annoncés à chaque réponse par l'en-tête `ratelimit`
+(`r` appels restants, remise à zéro dans `t` secondes). Au-delà, l'API répond `429`. Le
+client s'arrête avant, attend, puis reprend : sur deux cents projets la vérification prend
+trois à quatre minutes. Un projet qui n'a malgré tout pas pu être lu garde son dernier statut
+connu, et l'écran dit combien sont dans ce cas.
+
+Le statut officiel est enfin confronté à l'état de compte : deux mois d'affilée sans
+versement classent un projet « En retard, défaut non déclaré », même si Bricks n'a rien
+déclaré ou n'a pas pu être interrogé. Un seul mois ne vaut qu'un signalement, le virement
+pouvant être en cours.
 
 L'API n'offrant pas de vue d'ensemble, il faut une requête par projet détenu. Elles sont
 donc lancées cinq à la fois, avec un compteur de progression, et le résultat est conservé

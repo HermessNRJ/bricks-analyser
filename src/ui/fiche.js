@@ -9,7 +9,7 @@
 
 import { formatCurrency, formatNumber, formatMonthName, formatPercentage } from '../utils/formatters.js';
 import { escapeHtml, safeUrl, stripTags } from '../utils/html.js';
-import { NIVEAUX_RISQUE } from '../business/riskAnalysis.js';
+import { NIVEAUX_RISQUE, SILENCE_RETARD, aConnuUnIncident } from '../business/riskAnalysis.js';
 import { ETATS, carnetVersements } from '../business/versements.js';
 import { netApresRetenue } from '../business/fiscalite.js';
 import { pluriel, moisEnIncise, deMois } from './libelles.js';
@@ -36,8 +36,8 @@ function urlProjet(property) {
 function createSuiviSection(property) {
     const suivi = property.suivi;
 
-    if (!suivi || !suivi.suivi) {
-        return '';
+    if (!aConnuUnIncident(suivi)) {
+        return createSilenceSection(property);
     }
 
     const faits = [];
@@ -71,6 +71,10 @@ function createSuiviSection(property) {
         faits.push('pénalités en cours, part non calculable');
     }
 
+    if (!(suivi.impayees > 0) && property.silence >= SILENCE_RETARD) {
+        faits.push(phraseSilence(property));
+    }
+
     if (faits.length === 0) {
         // Un dossier existe mais plus rien n'est dû : le dire évite de laisser
         // croire à un incident en cours.
@@ -95,6 +99,38 @@ function createSuiviSection(property) {
     // suite, et le lien doit se voir.
     return `
         <ul class="suivi-officiel${grave ? ' est-grave' : ''}">${lignes}<li class="suivi-lien"><a href="${escapeHtml(urlProjet(property))}" target="_blank" rel="noopener noreferrer">Suivre le dossier sur Bricks</a></li></ul>
+    `;
+}
+
+/**
+ * Dit depuis combien de mois rien n'est tombé
+ * @param {Object} property - Données de la propriété
+ * @returns {string} Fait à inscrire au bandeau
+ */
+function phraseSilence(property) {
+    return `${property.silence} mois sans versement`;
+}
+
+/**
+ * Signale un projet muet dont Bricks ne déclare pas le défaut
+ *
+ * Sans ce bandeau, la fiche d'un projet qui ne verse plus depuis des mois ne se
+ * distinguait que par une pastille.
+ *
+ * @param {Object} property - Données de la propriété
+ * @returns {string} HTML du bandeau, vide si le projet verse
+ */
+function createSilenceSection(property) {
+    if (!(property.silence >= SILENCE_RETARD)) {
+        return '';
+    }
+
+    const source = property.suivi
+        ? 'Bricks ne déclare aucune échéance impayée'
+        : 'statut Bricks non vérifié';
+
+    return `
+        <ul class="suivi-officiel est-grave"><li>${phraseSilence(property)}</li><li>${source}</li><li class="suivi-lien"><a href="${escapeHtml(urlProjet(property))}" target="_blank" rel="noopener noreferrer">Voir le projet sur Bricks</a></li></ul>
     `;
 }
 
@@ -352,6 +388,7 @@ export function createPropertyCard(property, versements) {
 
     let cardClasses = 'property-card';
     if (property.niveauRisque === NIVEAUX_RISQUE.PROCEDURE) cardClasses += ' property-en-defaut';
+    if (property.niveauRisque === NIVEAUX_RISQUE.IMPAYE) cardClasses += ' property-en-retard';
     if (property.isRefunded) cardClasses += ' property-refunded';
     if (property.projectStatus === 'ongoing') cardClasses += ' property-ongoing';
     if (property.projectStatus === 'upcoming') cardClasses += ' property-upcoming';

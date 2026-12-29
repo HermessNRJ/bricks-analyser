@@ -24,7 +24,7 @@ Une image prête à l'emploi est publiée à chaque version. Rien d'autre à ins
 proxy vers l'API Bricks est dans l'image.
 
 ```bash
-docker run -d -p 8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest
+docker run -d -p 127.0.0.1:8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest
 ```
 
 L'application répond sur <http://localhost:8080>.
@@ -54,7 +54,10 @@ Trois gestes, et rien à copier :
    barre de favoris.
 2. Ouvrez `app.bricks.co`, connectez-vous, puis **cliquez ce favori**. Il lit vos données
    sur place et écrit un fichier `bricks-AAAA-MM-JJ-HHMM.json`.
-3. **Déposez ce fichier** sur l'analyseur.
+3. **Déposez ce fichier** n'importe où sur l'analyseur.
+
+Pour les fois suivantes, **Mettre à jour les données** rouvre ces étapes ; le favori déjà posé
+ressert tel quel.
 
 Les données s'affichent et sont conservées dans le localStorage pour les visites suivantes.
 
@@ -102,7 +105,7 @@ conteneur :
 ```bash
 docker pull ghcr.io/hermessnrj/bricks-analyser:latest \
   && docker rm -f bricks \
-  && docker run -d -p 8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest
+  && docker run -d -p 127.0.0.1:8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest
 ```
 
 Depuis un dépôt cloné, c'est `git pull` puis `docker compose up -d --build`.

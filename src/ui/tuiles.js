@@ -310,6 +310,18 @@ function setDetail(id, texte) {
 }
 
 /**
+ * Dit combien de propriétés n'ont pas de statut officiel
+ * @param {number} nombre - Propriétés détenues sans statut
+ * @returns {string} Phrase à ajouter à la note, vide si tout est vérifié
+ */
+function phraseNonVerifies(nombre) {
+    return nombre > 0
+        ? ` ${formatNumber(nombre)} n'ont pas de statut vérifié et sont jugées sur leurs versements`
+            + ' et leurs alertes : relancez « Vérifier les statuts ».'
+        : '';
+}
+
+/**
  * Renseigne les pourcentages et les tuiles d'incident
  * Les parts se rapportent aux propriétés encore détenues : un projet remboursé
  * ne fait plus partie du portefeuille.
@@ -377,7 +389,7 @@ function updateRiskCards(results) {
         note.textContent = `Répartition des ${formatNumber(detenues)} propriétés détenues, ${source} :`
             + ` chaque propriété compte dans une seule case, et les quatre totalisent ${formatNumber(detenues)}.`
             + (risque.statutsConnus > 0
-                ? ''
+                ? phraseNonVerifies(detenues - risque.statutsConnus)
                 : ` Cette lecture n'est qu'une approximation : cliquez sur « Vérifier les statuts » pour interroger la source qui fait foi.`);
     }
 }

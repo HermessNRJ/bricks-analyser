@@ -263,7 +263,8 @@ une version antérieure ne portent pas — elles sont tues plutôt qu'estimées.
   soldés écrasent les trois états sur lesquels on a prise. Un clic sur la légende les
   rappelle.
 * **Portefeuille en surface** — treemap des propriétés actives, taille proportionnelle à
-  l'investissement, couleur selon le rendement.
+  l'investissement, teinte d'autant plus dense que le rendement annoncé est élevé. Une seule
+  teinte, et pas de rouge : un taux bas n'est pas une alerte.
 * **Le mur** — une brique par propriété, largeur proportionnelle à l'investissement.
   Cliquer sur une brique amène à sa fiche.
 

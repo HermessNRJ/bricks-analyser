@@ -59,7 +59,7 @@ const PAGE_RELEASES = 'https://github.com/HermessNRJ/bricks-analyser/releases';
 const COMMANDE = [
     'docker pull ghcr.io/hermessnrj/bricks-analyser:latest \\',
     '  && docker rm -f bricks \\',
-    '  && docker run -d -p 8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest'
+    '  && docker run -d -p 127.0.0.1:8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest'
 ].join('\n');
 
 /**

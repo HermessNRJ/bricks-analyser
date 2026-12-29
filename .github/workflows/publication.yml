@@ -222,7 +222,7 @@ jobs:
           ## Image de conteneur
 
           \`\`\`bash
-          docker run -d -p 8080:80 --name bricks ${IMAGE}:${VERSION}
+          docker run -d -p 127.0.0.1:8080:80 --name bricks ${IMAGE}:${VERSION}
           \`\`\`
 
           L'application répond sur http://localhost:8080. Le proxy vers l'API
@@ -233,7 +233,7 @@ jobs:
           \`\`\`bash
           docker pull ${IMAGE}:latest \\
             && docker rm -f bricks \\
-            && docker run -d -p 8080:80 --name bricks ${IMAGE}:latest
+            && docker run -d -p 127.0.0.1:8080:80 --name bricks ${IMAGE}:latest
           \`\`\`
 
           ---

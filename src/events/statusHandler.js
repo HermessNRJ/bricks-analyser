@@ -12,7 +12,7 @@ import { loadFromLocalStorage, saveToLocalStorage, ECHEC_ENREGISTREMENT } from '
 import { finalizeProcessing } from '../business/processor.js';
 import { state } from '../core/state.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
-import { showError } from '../ui/modals.js';
+import { showError, ajouterMessage } from '../ui/modals.js';
 
 let enCours = false;
 
@@ -29,6 +29,42 @@ function afficherProgression(texte) {
 
     element.textContent = texte;
     element.classList.toggle('hidden', !texte);
+}
+
+/**
+ * Complète une vérification par ce qu'on savait déjà
+ *
+ * Un appel en échec ne prouve rien : le remplacer par une absence ferait passer
+ * un défaut connu pour un projet sans histoire. Même règle pour le contentieux
+ * et les actualités, lus à part et qui peuvent manquer seuls.
+ *
+ * @param {string[]} cibles - Projets interrogés
+ * @param {Object} obtenus - Statuts lus à l'instant
+ * @param {Object} [connus] - Statuts enregistrés auparavant
+ * @returns {Object} Statuts indexés par identifiant
+ */
+function garderLesConnus(cibles, obtenus, connus = {}) {
+    const statuts = {};
+
+    cibles.forEach(id => {
+        const ancien = connus?.[id];
+        const lu = obtenus[id];
+
+        if (!lu) {
+            if (ancien) statuts[id] = ancien;
+            return;
+        }
+
+        statuts[id] = { ...lu };
+
+        ['contentieux', 'actualites'].forEach(cle => {
+            if (lu[cle] === null) {
+                statuts[id][cle] = ancien?.[cle] ?? null;
+            }
+        });
+    });
+
+    return statuts;
 }
 
 /**
@@ -65,13 +101,21 @@ export async function rafraichirStatuts({ silencieux = false } = {}) {
     if (bouton) bouton.disabled = true;
 
     try {
-        const statuts = await fetchProjectStatuses(cibles, {
+        const obtenus = await fetchProjectStatuses(cibles, {
             onProgress: (faits, total, phase) => {
                 if (!silencieux) {
                     afficherProgression(`Vérification des projets — ${phase}… ${faits} / ${total}`);
                 }
+            },
+            onPause: (secondes) => {
+                if (!silencieux) {
+                    afficherProgression(`Bricks limite le nombre d'appels par minute : reprise dans ${secondes} s…`);
+                }
             }
         });
+
+        const statuts = garderLesConnus(cibles, obtenus, stockage.statuts);
+        const manques = cibles.filter(id => !obtenus[id]).length;
 
         // Deux cents requêtes viennent d'être passées : si le résultat ne
         // s'enregistre pas, il faudra tout recommencer au prochain chargement,
@@ -85,9 +129,15 @@ export async function rafraichirStatuts({ silencieux = false } = {}) {
         // statut officiel plutôt que sur le texte des alertes.
         await finalizeProcessing(stockage.data, stockage.warnings, { statuts });
 
+        if (manques > 0) {
+            ajouterMessage(`${manques} projet${manques > 1 ? 's' : ''} sur ${cibles.length} n'${manques > 1 ? 'ont' : 'a'}`
+                + ` pas pu être vérifié${manques > 1 ? 's' : ''} auprès de Bricks. Le dernier statut connu est conservé.`
+                + ' Relancez « Vérifier les statuts » dans quelques minutes.');
+        }
+
         logger.info(LOG_CATEGORIES.API, 'Project statuses refreshed', {
             demandes: cibles.length,
-            obtenus: Object.keys(statuts).length
+            obtenus: Object.keys(obtenus).length
         });
 
         return statuts;

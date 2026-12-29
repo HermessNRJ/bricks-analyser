@@ -22,17 +22,22 @@ import { updateForecastContext } from '../events/forecastHandler.js';
  * Traite les données importées (fichier ou API)
  * Gère la fusion avec les données existantes et la modal de suppression
  * @param {Array} fileData - Données brutes importées
- * @param {Array} warnings - Liste des warnings (optionnel)
+ * @param {Array|null} warnings - Liste des warnings ; null si elle n'a pas pu
+ *   être lue, auquel cas celle du cache est réutilisée
  * @param {Object} [options]
+ * @param {boolean} [options.projetsPartiels] - La liste des projets en cours n'a
+ *   pas été lue : une absence n'y prouve rien, aucune suppression n'est proposée
  * @param {Object} [options.revenus] - Historique des revenus réellement versés
  * @param {Object} [options.capital] - Remboursements de capital
  * @param {Object} [options.apports] - Versements personnels
  * @returns {Promise<void>}
  */
-export async function processData(fileData, warnings = [], { revenus, capital, apports } = {}) {
+export async function processData(fileData, warnings = [], { revenus, capital, apports, projetsPartiels = false } = {}) {
     // Ce point d'entrée n'est atteint que depuis un appel à l'API : c'est ici
     // que naît la date de récupération.
     const dateRecuperation = new Date().toISOString();
+
+    const alertes = warnings ?? loadFromLocalStorage()?.warnings ?? [];
 
     try {
         logger.info(LOG_CATEGORIES.DATA_MERGE, 'Processing imported data', {
@@ -57,7 +62,9 @@ export async function processData(fileData, warnings = [], { revenus, capital, a
         const mergedData = mergeDatasets(existingData, fileData);
 
         // Identifier les projets manquants (dans existingData mais pas dans fileData)
-        const missingProjectIds = identifyMissingProjects(existingData, fileData);
+        const missingProjectIds = projetsPartiels
+            ? []
+            : identifyMissingProjects(existingData, fileData);
 
         if (missingProjectIds.length > 0) {
             logger.info(LOG_CATEGORIES.DATA_MERGE, 'Missing projects detected, will show modal', {
@@ -70,7 +77,7 @@ export async function processData(fileData, warnings = [], { revenus, capital, a
                 isOpen: true,
                 projectIdsToRemove: missingProjectIds,
                 dataContext: mergedData,
-                warnings: warnings,
+                warnings: alertes,
                 dateRecuperation,
                 revenus,
                 capital,
@@ -81,7 +88,7 @@ export async function processData(fileData, warnings = [], { revenus, capital, a
             // On ne fait rien de plus ici, la modal gère la suite
         } else {
             logger.info(LOG_CATEGORIES.DATA_MERGE, 'No missing projects, proceeding to finalize');
-            await finalizeProcessing(mergedData, warnings, { dateRecuperation, revenus, capital, apports });
+            await finalizeProcessing(mergedData, alertes, { dateRecuperation, revenus, capital, apports });
         }
 
     } catch (err) {

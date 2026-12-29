@@ -77,6 +77,26 @@ describe('rafraichirStatuts', () => {
         expect(erreur.textContent).toContain('revérifier');
     });
 
+    it('garde ce qu\'on savait d\'un projet que Bricks n\'a pas laissé vérifier', async () => {
+        const connu = { suivi: true, statut: 'defaulted', impayees: 4 };
+        saveToLocalStorage(portefeuille, [], { statuts: { 'proj-1': connu } });
+        fetchProjectStatuses.mockResolvedValue({});
+
+        await rafraichirStatuts();
+
+        expect(loadFromLocalStorage().statuts).toEqual({ 'proj-1': connu });
+        expect(document.getElementById('error').textContent).toContain('1 projet sur 1');
+    });
+
+    it('garde le contentieux connu quand sa relecture échoue', async () => {
+        saveToLocalStorage(portefeuille, [], { statuts: { 'proj-1': { contentieux: true } } });
+        fetchProjectStatuses.mockResolvedValue({ 'proj-1': { statut: 'defaulted', contentieux: null } });
+
+        await rafraichirStatuts();
+
+        expect(loadFromLocalStorage().statuts['proj-1'].contentieux).toBe(true);
+    });
+
     it('n\'interroge personne sans données', async () => {
         localStorage.clear();
 

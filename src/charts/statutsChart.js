@@ -23,6 +23,7 @@ import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { formatNumber, formatPercentage } from '../utils/formatters.js';
 import { ETATS } from '../business/versements.js';
 import { couleur } from './theme.js';
+import { proportion } from './axes.js';
 
 /**
  * Les quatre états, dans l'ordre du cycle de vie d'une propriété
@@ -34,7 +35,7 @@ import { couleur } from './theme.js';
  */
 export const SEGMENTS = [
     { etat: ETATS.VERSE, libelle: 'À jour', jeton: '--statut-actif' },
-    { etat: ETATS.ATTENDU, libelle: 'Démarrage en attente', jeton: '--statut-avenir' },
+    { etat: ETATS.ATTENDU, libelle: 'Démarrage en attente', jeton: '--graph-attente' },
     { etat: ETATS.MANQUANT, libelle: 'En retard', jeton: '--alerte' },
     { etat: ETATS.SOLDE, libelle: 'Déjà remboursé', jeton: '--statut-rembourse', masque: true }
 ];
@@ -128,6 +129,27 @@ const texteCentre = {
 };
 
 /**
+ * Décoche des tranches avant le premier tracé
+ *
+ * Après construction, il était trop tard : l'animation d'ouverture était déjà
+ * partie vers des angles qui comptaient toutes les tranches, et elle y arrivait.
+ * Le disque gardait la part grise que la légende disait retirée.
+ *
+ * @param {Array<boolean>} visibles - Une valeur par tranche
+ * @returns {Object} Plugin Chart.js
+ */
+const masquage = (visibles) => ({
+    id: 'masquageInitial',
+    beforeInit: (graphique) => {
+        visibles.forEach((visible, i) => {
+            if (!visible) {
+                graphique.toggleDataVisibility(i);
+            }
+        });
+    }
+});
+
+/**
  * Crée le camembert de répartition des versements
  * @param {Object|null} versements - { moisReference, comptes } issus du calcul
  */
@@ -141,6 +163,11 @@ export function createStatutsChart(versements) {
     }
 
     const charts = state.get('charts');
+    // Un changement de thème retrace tout : ce qu'on a coché ou décoché tient
+    const visibles = charts.statuts
+        ? SEGMENTS.map((_, i) => charts.statuts.getDataVisibility(i))
+        : SEGMENTS.map(segment => !segment.masque);
+
     if (charts.statuts) {
         charts.statuts.destroy();
         charts.statuts = null;
@@ -176,7 +203,8 @@ export function createStatutsChart(versements) {
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
-                cutout: '58%',
+                aspectRatio: proportion(),
+                cutout: '62%',
                 animation: {
                     animateRotate: true,
                     animateScale: false,
@@ -188,8 +216,6 @@ export function createStatutsChart(versements) {
                         position: 'bottom',
                         labels: {
                             padding: 12,
-                            usePointStyle: true,
-                            font: { size: 11 },
                             // Recalculée à chaque tracé : décocher une tranche
                             // change le total, donc tous les pourcentages.
                             generateLabels: (graphique) => {
@@ -204,7 +230,11 @@ export function createStatutsChart(versements) {
                                         : '';
 
                                     return {
-                                        text: `${libelle} — ${formatNumber(valeur)}${part}`,
+                                        text: `${libelle} : ${formatNumber(valeur)}${part}`,
+                                        // Sans elle, du noir dans les deux thèmes
+                                        fontColor: couleur('--ink-muted'),
+                                        borderRadius: 2,
+                                        lineWidth: 0,
                                         fillStyle: jeu.backgroundColor[i],
                                         strokeStyle: jeu.backgroundColor[i],
                                         hidden: !visible,
@@ -226,18 +256,8 @@ export function createStatutsChart(versements) {
                     }
                 }
             },
-            plugins: [texteCentre]
+            plugins: [texteCentre, masquage(visibles)]
         });
-
-        // Décochage initial. Fait après construction parce que Chart.js n'expose
-        // la visibilité qu'une fois le graphique monté ; `update('none')` évite
-        // que la tranche apparaisse le temps d'une animation avant de sortir.
-        tranches.forEach((tranche, i) => {
-            if (tranche.masque && chart.getDataVisibility(i)) {
-                chart.toggleDataVisibility(i);
-            }
-        });
-        chart.update('none');
 
         charts.statuts = chart;
         state.set('charts', charts);

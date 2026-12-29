@@ -125,6 +125,26 @@ export function showError(message) {
 }
 
 /**
+ * Ajoute un message sans effacer celui qui est déjà affiché
+ *
+ * Un même chargement peut avoir deux choses à dire — le navigateur a refusé
+ * d'enregistrer, et une source manquait. La seconde ne doit pas cacher la
+ * première.
+ *
+ * @param {string} message - Message à ajouter ; vide, rien ne se passe
+ */
+export function ajouterMessage(message) {
+    if (!message) {
+        return;
+    }
+
+    const errorDiv = document.getElementById('error');
+    const affiche = errorDiv && !errorDiv.classList.contains('hidden') ? errorDiv.textContent : '';
+
+    showError(affiche ? `${affiche} ${message}` : message);
+}
+
+/**
  * Cache le message d'erreur
  */
 export function hideError() {

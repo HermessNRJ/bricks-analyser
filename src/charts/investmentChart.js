@@ -5,6 +5,7 @@
 import { state } from '../core/state.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { couleur } from './theme.js';
+import { axeEuros, axeMois, euros, proportion, titreMois } from './axes.js';
 
 /**
  * Crée le graphique d'évolution de l'investissement
@@ -69,26 +70,21 @@ export function createInvestmentChart(evolutionData, historiqueComplet = true) {
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
+                aspectRatio: proportion(),
+                interaction: { mode: 'index', intersect: false },
                 plugins: {
                     // Une seule série : sa légende ne dit rien que le titre ne dise déjà
                     legend: { display: false },
                     tooltip: {
                         callbacks: {
-                            label: function(context) {
-                                return `Investissement: ${context.parsed.y.toLocaleString()}€`;
-                            }
+                            title: titreMois,
+                            label: context => `Investi : ${euros(context.parsed.y)}`
                         }
                     }
                 },
                 scales: {
-                    y: {
-                        beginAtZero: beginAtZero,
-                        ticks: {
-                            callback: function(value) {
-                                return value.toLocaleString() + '€';
-                            }
-                        }
-                    }
+                    x: axeMois(),
+                    y: { ...axeEuros(), beginAtZero }
                 }
             }
         });

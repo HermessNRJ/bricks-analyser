@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchProjectStatuses, fetchProjectStatus } from '../src/data/projectStatusClient.js';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fetchProjectStatuses, fetchProjectStatus, fetchProjectContentieux } from '../src/data/projectStatusClient.js';
 import {
     niveauDepuisStatutOfficiel,
     estDefautRegularise,
@@ -29,9 +29,27 @@ describe('niveauDepuisStatutOfficiel', () => {
             .toBe(NIVEAUX_RISQUE.IMPAYE);
     });
 
-    it('classe en signalé un suivi actif sans rien de dû', () => {
-        expect(niveauDepuisStatutOfficiel({ suivi: true, statut: 'active', impayees: 0 }))
+    it('classe en sain un suivi actif sans incident, en signalé s\'il reste une pénalité', () => {
+        // Bricks ouvre une page de suivi à presque tous les projets : l'avoir
+        // ne vaut plus signalement.
+        const actif = { suivi: true, statut: 'active', impayees: 0 };
+
+        expect(niveauDepuisStatutOfficiel({ ...actif, echeances: [] })).toBe(NIVEAUX_RISQUE.SAIN);
+        expect(niveauDepuisStatutOfficiel({ ...actif, echeances: [{ mois: '2026-10', statut: 'regularized' }] }))
             .toBe(NIVEAUX_RISQUE.SIGNALE);
+    });
+
+    it('ne laisse pas passer pour sain un projet qui ne verse plus', () => {
+        const actif = { suivi: true, statut: 'active', impayees: 0 };
+
+        expect(niveauRisque({}, actif, 5)).toBe(NIVEAUX_RISQUE.IMPAYE);
+        expect(niveauRisque({}, null, 2)).toBe(NIVEAUX_RISQUE.IMPAYE);
+        // Un seul mois peut n'être qu'un virement en cours
+        expect(niveauRisque({}, actif, 1)).toBe(NIVEAUX_RISQUE.SIGNALE);
+        expect(niveauRisque({}, actif, 0)).toBe(NIVEAUX_RISQUE.SAIN);
+        // Le silence n'adoucit jamais un défaut déclaré
+        expect(niveauRisque({}, { suivi: true, statut: 'defaulted', impayees: 3 }, 1))
+            .toBe(NIVEAUX_RISQUE.PROCEDURE);
     });
 
     it('considère l\'absence de page de suivi comme sain', () => {
@@ -259,13 +277,13 @@ describe('repartitionRisque — cohérence tuile / registre', () => {
 describe('fetchProjectStatuses — phases', () => {
     const echeances = (etats) => async (id) => ({ id, ...etats[id] });
 
-    it('ne demande les actualités que pour les projets suivis', async () => {
+    it('ne demande les actualités que là où il y a eu un incident', async () => {
         const vus = [];
         const statuts = await fetchProjectStatuses(['a', 'b'], {
             concurrence: 2,
             fetcher: echeances({
-                a: { suivi: true, statut: 'active', impayees: 0 },
-                b: { suivi: false }
+                a: { suivi: true, statut: 'active', impayees: 1 },
+                b: { suivi: true, statut: 'active', impayees: 0 }
             }),
             fetcherActualites: async (id) => { vus.push(id); return [{ date: '2026-01-01', texte: 'x' }]; },
             fetcherContentieux: async () => false
@@ -303,6 +321,56 @@ describe('fetchProjectStatuses — phases', () => {
         });
 
         expect([...phases]).toEqual(['échéances', 'actualités', 'contentieux']);
+    });
+});
+
+describe('quota de Bricks', () => {
+    const reponse = (status, entetes = {}, corps = {}) => ({
+        ok: status === 200, status, headers: new Headers(entetes), json: async () => corps
+    });
+
+    // La pause est commune à tous les appels du module : chaque test démarre une
+    // heure après le précédent, donc hors de celle qu'il a pu laisser.
+    let heure = 0;
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(Date.UTC(2027, 0, 1, heure++));
+    });
+    afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+    it('attend puis relance un appel refusé, au lieu de perdre le projet', async () => {
+        const appels = vi.fn()
+            .mockResolvedValueOnce(reponse(429, { 'retry-after': '30' }))
+            .mockResolvedValue(reponse(404));
+        vi.stubGlobal('fetch', appels);
+        const onPause = vi.fn();
+
+        const course = fetchProjectStatuses(['a'], { onPause });
+        await vi.advanceTimersByTimeAsync(29_000);
+        expect(appels).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(2_000);
+        await expect(course).resolves.toEqual({ a: { id: 'a', suivi: false } });
+        expect(onPause).toHaveBeenCalledWith(30);
+    });
+
+    it('s\'arrête avant le refus quand le quota annoncé est presque épuisé', async () => {
+        const appels = vi.fn()
+            .mockResolvedValueOnce(reponse(404, { ratelimit: '"120-in-1min"; r=2; t=20' }))
+            .mockResolvedValue(reponse(404));
+        vi.stubGlobal('fetch', appels);
+
+        const course = fetchProjectStatuses(['a', 'b'], { concurrence: 1 });
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(appels).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(6_000);
+        expect(Object.keys(await course)).toEqual(['a', 'b']);
+    });
+
+    it('ne prend pas un contentieux non lu pour une absence de contentieux', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => reponse(500)));
+        await expect(fetchProjectContentieux('a')).resolves.toBeNull();
     });
 });
 

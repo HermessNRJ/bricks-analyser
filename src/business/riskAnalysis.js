@@ -45,6 +45,32 @@ export const LIBELLES_RISQUE = {
 const STATUTS_EN_DEFAUT = ['defaulted', 'litigation', 'contentieux'];
 
 /**
+ * Mois muets d'affilée à partir desquels un silence vaut retard
+ *
+ * Un seul peut n'être qu'un virement en cours de traitement ; deux, non.
+ */
+export const SILENCE_RETARD = 2;
+
+/**
+ * Indique si un suivi raconte un incident, ouvert ou passé
+ *
+ * Bricks n'ouvrait une page de suivi qu'aux projets en difficulté ; il en ouvre
+ * désormais une à presque tous. Son existence ne dit donc plus rien : c'est son
+ * contenu qui compte.
+ *
+ * @param {Object} statut - Entrée renvoyée par fetchProjectStatus
+ * @returns {boolean}
+ */
+export function aConnuUnIncident(statut) {
+    return Boolean(statut?.suivi) && (
+        STATUTS_EN_DEFAUT.includes(String(statut.statut || '').toLowerCase())
+        || statut.contentieux === true
+        || (Number(statut.impayees) || 0) > 0
+        || (statut.echeances?.length || 0) > 0
+    );
+}
+
+/**
  * Déduit le niveau de risque du suivi officiel d'un projet
  *
  * Ce suivi fait foi : il porte le statut déclaré par Bricks et le décompte des
@@ -86,8 +112,9 @@ export function niveauDepuisStatutOfficiel(statut) {
         return NIVEAUX_RISQUE.IMPAYE;
     }
 
-    // Un suivi existe mais plus rien n'est dû : incident passé, désormais réglé
-    return NIVEAUX_RISQUE.SIGNALE;
+    // Plus aucune échéance due : incident passé s'il y en a eu un, sinon projet
+    // sain, que Bricks suit comme tous les autres
+    return aConnuUnIncident(statut) ? NIVEAUX_RISQUE.SIGNALE : NIVEAUX_RISQUE.SAIN;
 }
 
 /**
@@ -192,11 +219,36 @@ export function classerWarning(warning) {
  * récupéré, appel en échec — on retombe sur la lecture du dernier warning,
  * qui reste une approximation.
  *
+ * Dans les deux cas, l'état de compte a le dernier mot vers le pire : un projet
+ * qui ne verse plus ne peut pas passer pour sain, que Bricks ait tardé à le
+ * déclarer ou que son statut n'ait pas pu être lu.
+ *
+ * @param {Object} property - Propriété avec sa liste de warnings
+ * @param {Object} [statutOfficiel] - Entrée du suivi de projet, si disponible
+ * @param {number} [silence] - Mois consécutifs sans versement, à ce jour
+ * @returns {string} Niveau de NIVEAUX_RISQUE
+ */
+export function niveauRisque(property, statutOfficiel = null, silence = 0) {
+    const annonce = niveauAnnonce(property, statutOfficiel);
+
+    if (annonce === NIVEAUX_RISQUE.PROCEDURE || annonce === NIVEAUX_RISQUE.IMPAYE) {
+        return annonce;
+    }
+
+    if (silence >= SILENCE_RETARD) {
+        return NIVEAUX_RISQUE.IMPAYE;
+    }
+
+    return silence > 0 ? NIVEAUX_RISQUE.SIGNALE : annonce;
+}
+
+/**
+ * Niveau tiré de ce que Bricks déclare, sans regarder les versements
  * @param {Object} property - Propriété avec sa liste de warnings
  * @param {Object} [statutOfficiel] - Entrée du suivi de projet, si disponible
  * @returns {string} Niveau de NIVEAUX_RISQUE
  */
-export function niveauRisque(property, statutOfficiel = null) {
+function niveauAnnonce(property, statutOfficiel) {
     const officiel = niveauDepuisStatutOfficiel(statutOfficiel);
 
     if (officiel) {
@@ -282,7 +334,9 @@ export function repartitionRisque(properties, statuts = {}) {
         repartition,
         enDifficulte,
         defautsRegularises,
-        statutsConnus: Object.keys(statuts || {}).length
+        // Sur les seules propriétés détenues : un statut gardé d'un projet soldé
+        // depuis gonflerait le compte de ce qui a été vérifié
+        statutsConnus: encoursDetenus.filter(p => statuts?.[p.id]).length
     };
 }
 

@@ -29,19 +29,11 @@ import { state } from '../core/state.js';
 import { totalAffiche } from '../business/arrieres.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { couleur } from './theme.js';
+import { axeEuros, axeMois, entreesLegende, euros, proportion, titreMois } from './axes.js';
 
-/** Reprises des variables du système visuel : --alerte et --alerte-faible */
+/** Le rouge de l'alerte, et un ambre choisi pour ne pas s'y confondre */
 const couleurCoupons = () => couleur('--alerte');
-const couleurPenalites = () => couleur('--alerte-faible');
-
-/**
- * Formate un montant en euros
- * @param {number} montant - Montant à formater
- * @returns {string} Montant en euros, à la française
- */
-function euros(montant) {
-    return montant.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-}
+const couleurPenalites = () => couleur('--graph-attente');
 
 /**
  * Dresse la barre du total par-dessus les courbes
@@ -175,15 +167,17 @@ export function createArrieresChart(arrieres) {
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
+                aspectRatio: proportion(),
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { display: true, position: 'bottom' },
+                    legend: { display: true, position: 'top', align: 'start', labels: { generateLabels: entreesLegende } },
                     repereTotal: {
                         coupons: coupons[coupons.length - 1] || 0,
                         penalites: penalites[penalites.length - 1] || 0
                     },
                     tooltip: {
                         callbacks: {
+                            title: titreMois,
                             label: context => `${context.dataset.label.replace(/ \(€\)$/, '')}`
                                 + ` : ${euros(context.parsed.y)}`,
                             footer: articles => {
@@ -194,16 +188,12 @@ export function createArrieresChart(arrieres) {
                     }
                 },
                 scales: {
-                    x: {
-                        grid: { display: false },
-                        ticks: { autoSkip: true, maxRotation: 0, maxTicksLimit: 8 }
-                    },
+                    x: axeMois(),
                     y: {
-                        beginAtZero: true,
+                        ...axeEuros(),
                         // La barre du total dépasse les deux courbes : sans cette
                         // marge, son sommet et son libellé sortaient du cadre.
-                        suggestedMax: total * 1.2,
-                        ticks: { callback: valeur => euros(valeur) }
+                        suggestedMax: total * 1.2
                     }
                 }
             }
