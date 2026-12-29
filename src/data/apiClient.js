@@ -124,9 +124,9 @@ export async function fetchAllProjects(session) {
 
 /**
  * Récupère les warnings (highlighted updates) depuis l'API Bricks.co
- * Ne rejette jamais : les warnings sont accessoires, un échec renvoie une liste vide.
+ * Ne rejette jamais : les warnings sont accessoires, un échec renvoie null.
  * @param {string} session - En-tête Cookie contenant la session Bricks
- * @returns {Promise<Array>} Liste des warnings (vide en cas d'échec)
+ * @returns {Promise<Array|null>} Liste des warnings, null en cas d'échec
  */
 export async function fetchWarnings(session) {
     try {
@@ -142,8 +142,9 @@ export async function fetchWarnings(session) {
         return data || [];
 
     } catch {
-        // Erreur déjà loguée par requestJSON : on ne bloque pas l'application
-        return [];
+        // Erreur déjà loguée par requestJSON : on ne bloque pas l'application.
+        // null et non [] : « aucune alerte » effacerait celles déjà connues.
+        return null;
     }
 }
 
@@ -205,13 +206,15 @@ const LOTS_MAX = 200;
  * remboursement de capital d'un coupon, les deux arrivant mêlés dans
  * `obligationCoupons`.
  *
- * Ne rejette jamais : en cas d'échec en cours de route, les lots déjà obtenus
- * sont renvoyés plutôt que perdus.
+ * Ne rejette jamais : une lecture interrompue rend null, et non les lots déjà
+ * obtenus. Un journal tronqué a l'air complet — ses mois manquants se lisent
+ * comme des mois sans apport — et remplacerait l'historique enregistré.
  *
  * @param {string} session - En-tête Cookie contenant la session Bricks
  * @param {Object} [options]
  * @param {Function} [options.onProgress] - Reçoit le nombre de lignes obtenues
- * @returns {Promise<Array>} Transactions, de la plus récente à la plus ancienne
+ * @returns {Promise<Array|null>} Transactions, de la plus récente à la plus
+ *   ancienne ; null si le journal n'a pas été lu jusqu'au bout
  */
 export async function fetchTransactionsPortefeuille(session, { onProgress } = {}) {
     const transactions = [];
@@ -223,6 +226,7 @@ export async function fetchTransactionsPortefeuille(session, { onProgress } = {}
     const vus = new Set();
     let cursor = 0;
     let doublons = 0;
+    let complet = false;
 
     for (let lot = 0; lot < LOTS_MAX; lot++) {
         let page;
@@ -234,13 +238,18 @@ export async function fetchTransactionsPortefeuille(session, { onProgress } = {}
                 { label: 'wallet transactions', context: 'récupération du journal des mouvements' }
             );
         } catch {
-            // Erreur déjà loguée : on garde ce qui a été obtenu
+            // Erreur déjà loguée par requestJSON
             break;
         }
 
-        const lignes = Array.isArray(page?.data) ? page.data : [];
+        if (!Array.isArray(page?.data)) {
+            break;
+        }
+
+        const lignes = page.data;
 
         if (lignes.length === 0) {
+            complet = true;
             break;
         }
 
@@ -274,6 +283,9 @@ export async function fetchTransactionsPortefeuille(session, { onProgress } = {}
                 cursor,
                 received: lignes.length
             });
+            // Plein, ce lot cache sans doute une suite qu'on n'atteindra pas ;
+            // court, c'est la fin du journal qui se recouvre.
+            complet = lignes.length < TAILLE_LOT;
             break;
         }
 
@@ -289,6 +301,13 @@ export async function fetchTransactionsPortefeuille(session, { onProgress } = {}
             duplicates: doublons,
             kept: transactions.length
         });
+    }
+
+    if (!complet) {
+        logger.warn(LOG_CATEGORIES.API, 'Wallet journal incomplete, discarded', {
+            read: transactions.length
+        });
+        return null;
     }
 
     logger.info(LOG_CATEGORIES.API, 'Wallet transactions fetched', {

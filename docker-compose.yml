@@ -3,7 +3,9 @@ services:
     build: .
     container_name: bricks-analyzer
     ports:
-      - "8080:80"
+      # Cette machine seulement. « 8080:80 » écouterait sur toutes les
+      # interfaces, et le relais /api/ serait joignable du réseau local.
+      - "127.0.0.1:8080:80"
     volumes:
       # Seul src/ est monté, et c'est un montage de RÉPERTOIRE : il suit le
       # dossier, pas les fichiers, et survit donc à leur remplacement. C'est ce

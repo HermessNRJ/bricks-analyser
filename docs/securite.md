@@ -47,7 +47,10 @@ Le proxy `/projects-api/`, lui, ne porte **aucun** identifiant : l'API de suivi 
 répond sans authentification. Il n'existe que parce qu'elle n'active pas le CORS et que
 Cloudflare la garde.
 
-Exposer le port 8080 hors de la machine reste déconseillé dans tous les cas.
+Les commandes d'installation publient le port sur `127.0.0.1`, donc pour cette machine
+seulement. L'exposer plus largement reste déconseillé dans tous les cas. Un conteneur lancé
+avec l'ancienne commande (`-p 8080:80`) écoute encore sur tout le réseau local : relancer
+celle du README suffit à le refermer.
 
 ## Le seul appel que l'application passe d'elle-même
 

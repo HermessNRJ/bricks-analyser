@@ -8,7 +8,7 @@ vi.mock('../src/business/processor.js', () => ({
 
 import { processData } from '../src/business/processor.js';
 import {
-    validerEnveloppe, traiterCollecte, FORMAT_COLLECTE, VERSION_COLLECTE
+    validerEnveloppe, traiterCollecte, decrireManques, FORMAT_COLLECTE, VERSION_COLLECTE
 } from '../src/business/collecte.js';
 
 const enveloppeValide = (surcharge = {}) => ({
@@ -93,6 +93,20 @@ describe('traiterCollecte', () => {
         expect(compte.alertes).toBe(0);
         expect(compte.transactions).toBe(0);
         expect(compte.revenus).toBe(0);
+    });
+
+    it('transmet une source non lue comme inconnue, et la nomme', async () => {
+        const compte = await traiterCollecte({
+            ...brutComplet, projets: null, alertes: null, transactions: null
+        });
+        const [, alertes, options] = processData.mock.calls[0];
+
+        expect(alertes).toBeNull();
+        expect(options).toMatchObject({ capital: null, apports: null, projetsPartiels: true });
+        expect(compte.manquantes).toEqual(['projets', 'alertes', 'revenus', 'transactions']);
+        expect(decrireManques(['alertes', 'transactions']))
+            .toContain('les alertes et le journal des mouvements');
+        expect(decrireManques([])).toBe('');
     });
 
     it('normalise le relevé de revenus plutôt que de le passer brut', async () => {

@@ -142,7 +142,7 @@ describe('fetchWarnings', () => {
     it('ne bloque pas l\'application en cas d\'échec', async () => {
         mockFetch(async () => jsonResponse({ message: 'nope' }, { status: 500 }));
 
-        await expect(fetchWarnings('tok')).resolves.toEqual([]);
+        await expect(fetchWarnings('tok')).resolves.toBeNull();
     });
 
     it('normalise une réponse vide', async () => {
@@ -213,6 +213,22 @@ describe('fetchTransactionsPortefeuille', () => {
 
         expect(transactions).toHaveLength(2);
         expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(2);
+    });
+
+    it('rend null quand la lecture casse en route, pas un journal tronqué', async () => {
+        let appel = 0;
+        mockFetch(async () => (appel++ === 0
+            ? jsonResponse({ data: [ligne('a'), ligne('b')] })
+            : jsonResponse({ message: 'nope' }, { status: 500 })));
+
+        await expect(fetchTransactionsPortefeuille(SESSION)).resolves.toBeNull();
+    });
+
+    it('rend null quand le curseur tourne en rond sur un lot plein', async () => {
+        const plein = Array.from({ length: 100 }, (_, i) => ligne(`l${i}`));
+        mockFetch(async () => jsonResponse({ data: plein }));
+
+        await expect(fetchTransactionsPortefeuille(SESSION)).resolves.toBeNull();
     });
 
     it('garde les lignes sans identifiant plutôt que d\'en perdre', async () => {

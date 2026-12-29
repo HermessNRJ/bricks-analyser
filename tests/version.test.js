@@ -165,7 +165,7 @@ describe('afficherMiseAJour', () => {
         expect(commande).not.toBeNull();
         expect(commande.textContent).toContain('docker pull');
         expect(commande.textContent).toContain('docker rm -f bricks');
-        expect(commande.textContent).toContain('docker run -d -p 8080:80 --name bricks');
+        expect(commande.textContent).toContain('docker run -d -p 127.0.0.1:8080:80 --name bricks');
     });
 
     it('coupe la commande elle-même, aux barres obliques inversées', () => {

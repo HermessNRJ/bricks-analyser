@@ -207,7 +207,22 @@ describe('l\'extracteur, exécuté tel qu\'il part dans le favori', () => {
 
         expect(validerEnveloppe(enveloppe).valide).toBe(true);
         expect(enveloppe.brut.revenus).toBeNull();
-        expect(enveloppe.brut.alertes).toEqual([]);
+        // null et non [] : une liste vide effacerait les alertes déjà connues
+        expect(enveloppe.brut.alertes).toBeNull();
+    });
+
+    it('ne fait pas passer un journal interrompu pour un journal complet', async () => {
+        const complete = apiComplete();
+
+        const { enveloppe, etapes } = await executer({
+            repondre: (url) => (url.includes('/wallet-transactions') && !url.includes('cursor=0')
+                ? { ok: false, status: 500, json: async () => ({}) }
+                : complete(url))
+        });
+
+        expect(enveloppe.brut.transactions).toBeNull();
+        expect(enveloppe.signaleLesManques).toBe(true);
+        expect(etapes.at(-1)).toContain('lecture incomplète');
     });
 
     it('nomme la session expirée plutôt que de rendre une erreur HTTP brute', async () => {

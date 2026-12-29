@@ -95,6 +95,25 @@ describe('processData — import incrémental', () => {
         expect(modal.projectIdsToRemove).toEqual(['b']);
         expect(updateUI).not.toHaveBeenCalled();
     });
+
+    it('garde alertes et apports enregistrés quand ils n\'ont pas pu être relus', async () => {
+        const apports = { parMois: {}, parAnnee: {}, total: { depot: 500, retrait: 0, net: 500 }, nombre: 1 };
+        const alerte = { propertyId: 'a', content: 'retard' };
+        await processData([month('2024-01', [project('a')])], [alerte], { apports });
+
+        await processData([month('2024-01', [project('a')])], null, { apports: null });
+
+        expect(loadFromLocalStorage().warnings).toEqual([alerte]);
+        expect(loadFromLocalStorage().apports).toEqual(apports);
+    });
+
+    it('ne propose aucune suppression quand la liste des projets est partielle', async () => {
+        await processData([month('2024-01', [project('a'), project('b')])]);
+        await processData([month('2024-01', [project('a')])], [], { projetsPartiels: true });
+
+        expect(state.get('modal').isOpen).toBe(false);
+        expect(loadFromLocalStorage().data[0].projects.map(p => p.id).sort()).toEqual(['a', 'b']);
+    });
 });
 
 describe('handleConfirmDelete / handleKeepAllItems', () => {

@@ -16,8 +16,8 @@ import {
     fetchFinancedProjects, fetchAllProjects, fetchWarnings, fetchRevenusBruts,
     fetchTransactionsPortefeuille, normalizeSessionCookie, hasSessionCookie
 } from '../data/apiClient.js';
-import { traiterCollecte } from '../business/collecte.js';
-import { showError, hideError } from '../ui/modals.js';
+import { traiterCollecte, decrireManques } from '../business/collecte.js';
+import { showError, ajouterMessage, hideError } from '../ui/modals.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { rafraichirStatuts } from './statusHandler.js';
 
@@ -72,12 +72,11 @@ export function setupAPIHandler() {
                 projets = await fetchAllProjects(session);
             } catch (secondErr) {
                 logger.warn(LOG_CATEGORIES.EVENT, 'Failed to fetch ongoing/upcoming projects', secondErr);
-                showError(`Données des projets financés chargées, mais échec de la récupération des projets en cours/à venir: ${secondErr.message}`);
-                // Continuer avec les données partielles
-                projets = { ongoing: { projects: [] }, upcoming: { projects: [] } };
+                // Continuer sans : traiterCollecte garde ce qui était connu
+                projets = null;
             }
 
-            // Les alertes sont accessoires : fetchWarnings renvoie [] en cas d'échec
+            // Les alertes sont accessoires : fetchWarnings renvoie null en cas d'échec
             const alertes = await fetchWarnings(session);
 
             // L'état de compte dit ce qui a RÉELLEMENT été versé : sans lui on
@@ -94,9 +93,11 @@ export function setupAPIHandler() {
                 }
             });
 
-            await traiterCollecte({ financed, projets, alertes, revenus, transactions }, {
+            const compte = await traiterCollecte({ financed, projets, alertes, revenus, transactions }, {
                 surAvancement: (texte) => { loadingMsg.textContent = texte; }
             });
+
+            ajouterMessage(decrireManques(compte.manquantes));
 
             // Ne pas laisser la session dans le DOM
             tokenInput.value = '';

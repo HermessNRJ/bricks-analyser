@@ -121,15 +121,18 @@
      * enrichissements : l'application sait retomber sur une estimation. Les
      * projets financés, eux, sont la matière même — leur échec passe par appel().
      *
+     * L'échec rend `null`, jamais une liste vide : « rien lu » et « lu, et il
+     * n'y a rien » ne veulent pas dire la même chose, et l'application garde
+     * dans le premier cas ce qu'elle connaissait déjà.
+     *
      * @param {string} chemin - Chemin de l'endpoint
-     * @param {*} defaut - Valeur rendue si l'appel échoue
-     * @returns {Promise<*>} Réponse, ou `defaut`
+     * @returns {Promise<*>} Réponse, ou null si l'appel a échoué
      */
-    async function accessoire(chemin, defaut) {
+    async function accessoire(chemin) {
         try {
             return await appel(chemin);
         } catch {
-            return defaut;
+            return null;
         }
     }
 
@@ -142,7 +145,11 @@
      * déjà vus — c'est de la plomberie de collecte, pas du calcul, et c'est la
      * raison pour laquelle elle est ici et non dans src/business/.
      *
-     * @returns {Promise<Array>} Transactions dédoublonnées
+     * Un journal interrompu en route rend `null` : des mois manquants se
+     * liraient comme des mois sans apport ni remboursement, et remplaceraient
+     * un historique complet déjà enregistré.
+     *
+     * @returns {Promise<Array|null>} Transactions dédoublonnées, null si incomplet
      */
     async function journal() {
         const transactions = [];
@@ -155,14 +162,17 @@
             try {
                 page = await appel('/wallet-transactions?cursor=' + cursor + '&take=' + TAILLE_LOT);
             } catch {
-                // On garde ce qui a été obtenu plutôt que de tout perdre
-                break;
+                return null;
             }
 
-            const lignes = Array.isArray(page && page.data) ? page.data : [];
+            if (!page || !Array.isArray(page.data)) {
+                return null;
+            }
+
+            const lignes = page.data;
 
             if (lignes.length === 0) {
-                break;
+                return transactions;
             }
 
             const inedites = lignes.filter((ligne) => {
@@ -183,9 +193,11 @@
             transactions.push(...inedites);
             dire('journal des mouvements… ' + transactions.length + ' lignes');
 
-            // Un lot entièrement déjà vu signale un curseur qui n'avance plus
+            // Un lot entièrement déjà vu signale un curseur qui n'avance plus.
+            // Plein, il cache sans doute une suite qu'on n'atteindra pas ;
+            // court, c'est la fin du journal qui se recouvre.
             if (inedites.length === 0) {
-                break;
+                return lignes.length < TAILLE_LOT ? transactions : null;
             }
 
             cursor = Number.isFinite(page.cursor) && page.cursor > cursor
@@ -193,7 +205,7 @@
                 : cursor + lignes.length;
         }
 
-        return transactions;
+        return null;
     }
 
     // ------------------------------------------------------------------
@@ -245,15 +257,14 @@
             const financed = await appel('/projects/financed');
 
             dire('projets en cours et à venir…');
-            const projets = await accessoire('/projects', { ongoing: { projects: [] }, upcoming: { projects: [] } });
+            const projets = await accessoire('/projects');
 
             dire('alertes…');
-            const alertes = await accessoire('/investor/portfolio/properties/highlighted-updates', []);
+            const alertes = await accessoire('/investor/portfolio/properties/highlighted-updates');
 
             dire('historique des revenus…');
             const revenus = await accessoire(
-                '/investor/portfolio/revenue?startDate=' + DEBUT_REVENUS + '&endDate=' + finRevenus,
-                null
+                '/investor/portfolio/revenue?startDate=' + DEBUT_REVENUS + '&endDate=' + finRevenus
             );
 
             dire('journal des mouvements…');
@@ -263,10 +274,20 @@
                 format: 'bricks-analyser/collecte',
                 version: FORMAT,
                 genereLe: maintenant.toISOString(),
+                // Dit que ce favori sait signaler une lecture interrompue. Sans
+                // cette marque, l'application ne peut pas se fier au journal.
+                signaleLesManques: true,
                 brut: { financed, projets, alertes, revenus, transactions }
             });
 
-            finir(nom + ' — ouvrez-le dans l\'analyseur.', false);
+            const complete = projets && alertes && revenus && transactions;
+
+            finir(
+                nom + (complete
+                    ? ' — ouvrez-le dans l\'analyseur.'
+                    : ' — lecture incomplète : l\'analyseur dira ce qui manque.'),
+                !complete
+            );
 
         } catch (err) {
             finir('échec : ' + (err && err.message ? err.message : err), true);

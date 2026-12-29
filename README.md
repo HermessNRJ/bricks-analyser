@@ -24,7 +24,7 @@ Une image prête à l'emploi est publiée à chaque version. Rien d'autre à ins
 proxy vers l'API Bricks est dans l'image.
 
 ```bash
-docker run -d -p 8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest
+docker run -d -p 127.0.0.1:8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest
 ```
 
 L'application répond sur <http://localhost:8080>.
@@ -102,7 +102,7 @@ conteneur :
 ```bash
 docker pull ghcr.io/hermessnrj/bricks-analyser:latest \
   && docker rm -f bricks \
-  && docker run -d -p 8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest
+  && docker run -d -p 127.0.0.1:8080:80 --name bricks ghcr.io/hermessnrj/bricks-analyser:latest
 ```
 
 Depuis un dépôt cloné, c'est `git pull` puis `docker compose up -d --build`.

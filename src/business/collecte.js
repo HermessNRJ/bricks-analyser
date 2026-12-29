@@ -67,6 +67,44 @@ export function validerEnveloppe(enveloppe) {
     return { valide: true };
 }
 
+/** Ce qui peut manquer à une collecte, et le nom qu'on lui donne à l'écran */
+const SOURCES = {
+    projets: 'les projets en cours et à venir',
+    alertes: 'les alertes',
+    revenus: "l'historique des revenus",
+    transactions: 'le journal des mouvements'
+};
+
+/**
+ * Relève les sources que la collecte n'a pas pu lire
+ * @param {Object} brut - Collecte brute
+ * @returns {Array<string>} Clés de SOURCES, vide si tout a été lu
+ */
+export function sourcesManquantes(brut) {
+    return Object.keys(SOURCES).filter(cle => brut[cle] === null || brut[cle] === undefined);
+}
+
+/**
+ * Dit ce qui manque, et ce que les chiffres affichés valent alors
+ * @param {Array<string>} manquantes - Clés rendues par sourcesManquantes
+ * @returns {string} Message, vide si rien ne manque
+ */
+export function decrireManques(manquantes) {
+    if (manquantes.length === 0) {
+        return '';
+    }
+
+    const noms = new Intl.ListFormat('fr').format(manquantes.map(cle => SOURCES[cle]));
+
+    return `Lecture incomplète : Bricks n'a pas rendu ${noms}. Ce qui était déjà enregistré`
+        + ' est conservé pour cette partie. Relancez la collecte pour la mettre à jour.';
+}
+
+/** Un favori d'avant cette marque rendait un journal tronqué sans le dire */
+export const FAVORI_ANCIEN = 'Ce fichier vient d\'un ancien favori, qui ne signale pas une lecture'
+    + ' interrompue. Remplacez-le dans votre barre de favoris par celui de cette page'
+    + ' (« Mettre à jour les données »).';
+
 /**
  * Normalise une collecte brute et la porte à l'écran
  *
@@ -75,6 +113,9 @@ export function validerEnveloppe(enveloppe) {
  * RÉELLEMENT été versé — sans lui on retombe sur l'estimation, qui compte les
  * impayés comme encaissés. Le journal, lui, est le seul à distinguer un
  * remboursement de capital d'un coupon.
+ *
+ * Une source à null n'a pas pu être lue : elle est transmise comme telle, pour
+ * que le traitement garde ce qui était enregistré au lieu de l'effacer.
  *
  * @param {Object} brut - { financed, projets, alertes, revenus, transactions }
  * @param {Object} [options]
@@ -88,9 +129,10 @@ export async function traiterCollecte(brut, { surAvancement } = {}) {
         }
     };
 
+    const manquantes = sourcesManquantes(brut);
     const projets = brut.projets || { ongoing: { projects: [] }, upcoming: { projects: [] } };
     const donnees = mergeAPIProjects(brut.financed, projets);
-    const alertes = Array.isArray(brut.alertes) ? brut.alertes : [];
+    const alertes = Array.isArray(brut.alertes) ? brut.alertes : null;
 
     const revenus = brut.revenus ? normaliserHistoriqueRevenus(brut.revenus) : null;
 
@@ -108,13 +150,19 @@ export async function traiterCollecte(brut, { surAvancement } = {}) {
 
     avancer('Chargement des données…');
 
-    await processData(donnees, alertes, { revenus, capital, apports });
+    await processData(donnees, alertes, {
+        revenus,
+        capital,
+        apports,
+        projetsPartiels: manquantes.includes('projets')
+    });
 
     const compte = {
         entrees: donnees.length,
-        alertes: alertes.length,
+        alertes: alertes?.length ?? 0,
         transactions: transactions.length,
-        revenus: revenus ? Object.keys(revenus.mensuel).length : 0
+        revenus: revenus ? Object.keys(revenus.mensuel).length : 0,
+        manquantes
     };
 
     logger.info(LOG_CATEGORIES.EVENT, 'Collection processed', compte);

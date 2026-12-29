@@ -11,8 +11,10 @@
  * elle ne donne accès à rien, et elle s'efface. La page le dit à l'écran.
  */
 
-import { validerEnveloppe, traiterCollecte } from '../business/collecte.js';
-import { showError, hideError } from '../ui/modals.js';
+import {
+    validerEnveloppe, traiterCollecte, decrireManques, FAVORI_ANCIEN
+} from '../business/collecte.js';
+import { showError, ajouterMessage, hideError } from '../ui/modals.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { rafraichirStatuts } from './statusHandler.js';
 
@@ -59,6 +61,11 @@ async function chargerFichier(fichier, avancer) {
         });
 
         avancer('');
+        ajouterMessage(decrireManques(compte.manquantes));
+
+        if (!enveloppe.signaleLesManques) {
+            ajouterMessage(FAVORI_ANCIEN);
+        }
 
         // Les statuts officiels ne sont pas dans le fichier : projects.bricks.co
         // n'accepte pas d'être appelé depuis app.bricks.co. Ils passent par le

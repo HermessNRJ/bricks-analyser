@@ -98,6 +98,11 @@ précédent ne recompte pas ses lignes, et un lot entièrement déjà vu arrête
 lieu de relire les mêmes cent lignes jusqu'au garde-fou. Les doublons écartés sont
 journalisés.
 
+Une lecture interrompue rend `null`, jamais les lots déjà obtenus : un journal tronqué a
+l'air complet et remplacerait l'historique enregistré. Il en va de même des alertes, des
+revenus et des projets en cours. L'application garde alors ce qu'elle avait et nomme à
+l'écran ce qui manque.
+
 ### Deux sources pour le capital remboursé
 
 Le journal nomme chaque remboursement ; l'état de compte le laisse deviner, par le
