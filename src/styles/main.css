@@ -1978,6 +1978,9 @@ select:hover {
 .property-en-defaut { border-left-color: var(--alerte); }
 .property-en-defaut:hover { border-left-color: var(--alerte); }
 
+.property-en-retard,
+.property-en-retard:hover { border-left-color: var(--alerte-faible); }
+
 .property-refunded { border-left-color: var(--statut-rembourse); }
 .property-refunded:hover { border-left-color: var(--statut-rembourse); }
 .property-refunded .property-name,

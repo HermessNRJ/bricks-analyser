@@ -167,6 +167,34 @@ export function carnetVersements(property, versements, moisReference, nbMois = M
 }
 
 /**
+ * Compte les mois écoulés sans versement jusqu'au mois de référence
+ *
+ * D'affilée, en remontant : c'est le silence en cours, pas la somme des trous
+ * d'un projet qui a depuis repris.
+ *
+ * @param {Object} property - Propriété portant déjà son champ `versement`
+ * @param {Object} versements - Ventilation { propriété: { mois: euros } }
+ * @param {string} moisReference - Mois jugé
+ * @returns {number} Nombre de mois, 0 si la propriété verse ou ne doit rien
+ */
+export function moisDeSilence(property, versements, moisReference) {
+    if (property?.versement?.etat !== ETATS.MANQUANT) {
+        return 0;
+    }
+
+    const { dernierMois, debut } = property.versement;
+    let silence = 0;
+    let mois = moisReference;
+
+    while (mois >= debut && mois !== dernierMois) {
+        silence++;
+        mois = addMonthsToYYYYMM(mois, -1);
+    }
+
+    return silence;
+}
+
+/**
  * Compte les propriétés par état de versement
  * @param {Array} properties - Propriétés portant déjà leur champ `versement`
  * @returns {Object} { verse, manquant, attendu, solde }
@@ -203,6 +231,7 @@ export function annoterVersements(properties, versements) {
 
     properties.forEach(p => {
         p.versement = etatVersement(p, versements, moisReference);
+        p.silence = moisDeSilence(p, versements, moisReference);
     });
 
     const comptes = compterVersements(properties);

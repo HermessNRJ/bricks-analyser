@@ -259,21 +259,21 @@ export function calculateInvestmentStats(data, warnings = [], statuts = {}, reve
         grossEntries: projectGrossRevenueEntries.length
     });
 
+    // Ce que chaque projet a réellement versé le mois dernier, d'après l'état
+    // de compte. Sans relevé, aucune fiche n'est annotée : mieux vaut ne rien
+    // dire que de peindre en rouge un portefeuille dont on ignore les recettes.
+    const versements = annoterVersements(properties, revenus?.versements);
+
     // Le niveau de risque est arrêté ici, une fois pour toutes : tuiles, filtres
     // et fiches lisent la même valeur. Le recalculer ailleurs les avait déjà fait
     // diverger — les tuiles comptaient 38 défauts quand le registre en filtrait 4.
     properties.forEach(p => {
         p.suivi = statuts?.[p.id] || null;
-        p.niveauRisque = niveauRisque(p, p.suivi);
+        p.niveauRisque = niveauRisque(p, p.suivi, p.silence);
         // Ce que le projet vous doit, à vous : le suivi officiel ne connaît que
         // la dette envers l'ensemble des obligataires.
         p.arrieres = arrieresInvestisseur(p, p.suivi);
     });
-
-    // Ce que chaque projet a réellement versé le mois dernier, d'après l'état
-    // de compte. Sans relevé, aucune fiche n'est annotée : mieux vaut ne rien
-    // dire que de peindre en rouge un portefeuille dont on ignore les recettes.
-    const versements = annoterVersements(properties, revenus?.versements);
 
     // Où se trouve chaque bien, déduit du code postal de son adresse. Annoté ici
     // plutôt que calculé à l'affichage : le registre filtre dessus, et refaire

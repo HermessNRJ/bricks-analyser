@@ -6,7 +6,8 @@ import {
     etatVersement,
     carnetVersements,
     compterVersements,
-    annoterVersements
+    annoterVersements,
+    moisDeSilence
 } from '../src/business/versements.js';
 
 /**
@@ -197,5 +198,21 @@ describe('compterVersements', () => {
 
     it('rend des compteurs à zéro pour une entrée invalide', () => {
         expect(compterVersements(null)).toEqual({ verse: 0, manquant: 0, attendu: 0, solde: 0 });
+    });
+});
+
+describe('moisDeSilence', () => {
+    it('compte les mois muets d\'affilée, pas ceux d\'un projet qui verse', () => {
+        const muette = propriete({ id: 'muette' });
+        const reguliere = propriete();
+        const jamais = propriete({ id: 'jamais', revenueStartDate: '2026-06' });
+
+        annoterVersements([muette, reguliere, jamais], VERSEMENTS);
+
+        expect(muette.silence).toBe(2);
+        expect(reguliere.silence).toBe(0);
+        // De juin à août, faute du moindre versement
+        expect(jamais.silence).toBe(3);
+        expect(moisDeSilence(null, VERSEMENTS, '2026-08')).toBe(0);
     });
 });
