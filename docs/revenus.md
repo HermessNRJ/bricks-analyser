@@ -5,7 +5,7 @@ plusieurs lectures fiscales qui méritent une explication. Tout est ici.
 
 ## Attendu et perçu
 
-![Le graphique « Évolution des revenus nets » : le perçu en trait plein, l'attendu en pointillé à partir de septembre 2025, et l'écart du mois chiffré sous la courbe](captures/revenus.png)
+![Le graphique « Évolution des revenus nets » : le perçu en trait plein, l'attendu en pointillé à partir de janvier 2026, et l'écart du mois chiffré sous la courbe](captures/revenus.png)
 
 L'**attendu** se déduit des taux affichés : chaque projet détenu est supposé verser son
 coupon. C'est une espérance, utile pour les mois à venir.
