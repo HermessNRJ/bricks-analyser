@@ -8,6 +8,7 @@ import {
     horizonMoyenPondere,
     rendementsNets
 } from '../business/forecast.js';
+import { construireEcheancier, remboursementsParRang } from '../business/echeancier.js';
 import { moyenneVersements } from '../business/apports.js';
 import { createForecastChart } from '../charts/forecastChart.js';
 import { formatCurrency, formatNumber, formatPercentage } from '../utils/formatters.js';
@@ -25,10 +26,11 @@ let contexte = {
     apportMoyen: 0,
     moisObserves: 0,
     apportsConnus: false,
-    horizonMoyen: 0
+    horizonMoyen: 0,
+    remboursements: {}
 };
 
-const CHAMPS = ['simApport', 'simHorizon', 'simRendement', 'simImpaye', 'simReinvestir'];
+const CHAMPS = ['simApport', 'simHorizon', 'simRendement', 'simImpaye', 'simReinvestir', 'simReplacer'];
 
 /**
  * Lit les hypothèses saisies
@@ -43,7 +45,10 @@ function lireHypotheses() {
         horizonMois: valeur('simHorizon') * 12,
         tauxAnnuelBrut: valeur('simRendement'),
         tauxImpaye: valeur('simImpaye'),
-        reinvestir: document.getElementById('simReinvestir')?.checked
+        reinvestir: document.getElementById('simReinvestir')?.checked,
+        replacerCapital: document.getElementById('simReplacer')?.checked,
+        remboursements: contexte.remboursements,
+        dureeProjet: contexte.horizonMoyen
     };
 }
 
@@ -101,6 +106,27 @@ function revenuFinalContreAujourdhui(resultat, hypotheses) {
 }
 
 /**
+ * Dit ce que la simulation fait du capital arrivé à terme
+ *
+ * Le replacer sans délai ni mois à vide est l'hypothèse la plus favorable, et
+ * celle que le simulateur prenait sans le dire.
+ *
+ * @param {Object} resultat - Résultat de simulerProjection
+ * @returns {string} Phrase à ajouter, vide si rien n'arrive à terme
+ */
+function mouvementDuCapital(resultat) {
+    if (!(resultat.capitalRendu > 0)) {
+        return '';
+    }
+
+    const montant = formatCurrency(resultat.capitalRendu, 0);
+
+    return resultat.replacerCapital
+        ? ` ${montant} arrivent à terme sur la période, supposés replacés aussitôt et aux mêmes conditions — une somme replacée compte à chaque retour.`
+        : ` ${montant} vous reviennent au terme des projets et cessent de rapporter.`;
+}
+
+/**
  * Relance la simulation et rafraîchit l'affichage
  */
 function rejouer() {
@@ -118,8 +144,10 @@ function rejouer() {
     zone.innerHTML = [
         tuile(
             formatCurrency(resultat.capitalFinal, 0),
-            `Capital dans ${annees} an${annees > 1 ? 's' : ''}`,
-            `${formatCurrency(argentMis, 0)} sortis de votre poche`
+            `Capital ${resultat.replacerCapital ? '' : 'encore placé '}dans ${annees} an${annees > 1 ? 's' : ''}`,
+            resultat.replacerCapital
+                ? `${formatCurrency(argentMis, 0)} sortis de votre poche`
+                : `${formatCurrency(argentMis, 0)} sortis de votre poche, ${formatCurrency(resultat.capitalRendu, 0)} rendus`
         ),
         tuile(
             formatCurrency(resultat.revenuNetMensuelFinal),
@@ -146,7 +174,8 @@ function rejouer() {
         const perdu = resultat.cumulPerdu > 0
             ? ` Les impayés vous privent de ${formatCurrency(resultat.cumulPerdu, 0)} de revenus bruts sur la période.`
             : '';
-        note.textContent = `Départ à ${formatCurrency(resultat.capitalInitial, 0)} de capital déjà investi.${perdu}`;
+        note.textContent = `Départ à ${formatCurrency(resultat.capitalInitial, 0)} de capital déjà investi.`
+            + `${mouvementDuCapital(resultat)}${perdu}`;
     }
 
     createForecastChart(resultat);
@@ -416,7 +445,8 @@ export function updateForecastContext(results) {
         // d'impayés ancrée sur les faits plutôt que sur un chiffre rond
         tauxImpayeObserve: results.risque?.enDifficulte?.partCapital || 0,
         ...rythmeDeVersement(results.origineFonds),
-        horizonMoyen: horizonMoyenPondere(results.properties)
+        horizonMoyen: horizonMoyenPondere(results.properties),
+        remboursements: remboursementsParRang(construireEcheancier(results.properties))
     };
 
     afficherReperes();

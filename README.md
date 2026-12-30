@@ -130,10 +130,15 @@ Depuis un dépôt cloné, c'est `git pull` puis `docker compose up -d --build`.
   situé est compté et dit, jamais rangé au hasard.
 * **Registre des propriétés** — adresse, briques, rendement, alertes datées, avec recherche
   libre, tri, filtres et pagination.
-* **Simulateur** — apport, horizon, rendement, impayés, réinvestissement. Une calculette,
-  pas une prévision.
+* **Remboursements annoncés** — le capital censé revenir, mois par mois, et ce dont la date
+  est dépassée.
+* **Depuis la collecte précédente** — nouveaux incidents, situations améliorées, projets
+  remboursés, entrés ou sortis.
+* **Simulateur** — apport, horizon, rendement, impayés, réinvestissement, capital rendu. Une
+  calculette, pas une prévision.
 * **Clair ou sombre** — la page suit le système ; l'interrupteur le contredit et s'en
   souvient.
+* **Export CSV** — le registre tel qu'il est filtré, et les revenus par année.
 * **Export** — tout le tableau dans un fichier HTML autonome, qui s'ouvre d'un double-clic
   sur une machine sans Docker ni connexion. Figé et sans protection : il porte le
   portefeuille en clair ([ce qu'on emporte](docs/securite.md#ce-que-contient-un-fichier-exporté)).

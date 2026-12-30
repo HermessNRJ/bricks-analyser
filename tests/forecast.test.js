@@ -243,3 +243,45 @@ describe('rendementsNets', () => {
         expect(rendementsNets(10, 999, 0.314).apresTout).toBe(0);
     });
 });
+
+describe('simulerProjection — capital rendu', () => {
+    const sansRien = { ...base, tauxAnnuelBrut: 0 };
+
+    it('retire à sa date le capital de départ qui n\'est pas replacé', () => {
+        const { serie, capitalFinal, capitalRendu } = simulerProjection({
+            ...base, remboursements: { 3: 400 }, replacerCapital: false
+        });
+
+        expect(serie[2].revenuNetMensuel).toBeCloseTo(serie[0].revenuNetMensuel, 6);
+        expect(serie[3].revenuNetMensuel).toBeCloseTo(serie[0].revenuNetMensuel * 0.6, 6);
+        expect(capitalFinal).toBe(600);
+        expect(capitalRendu).toBe(400);
+    });
+
+    it('laisse le résultat inchangé quand le capital est replacé, mais le compte', () => {
+        const sans = simulerProjection(base);
+        const avec = simulerProjection({ ...base, remboursements: { 3: 400 } });
+
+        expect(avec.capitalFinal).toBe(sans.capitalFinal);
+        expect(avec.cumulNet).toBeCloseTo(sans.cumulNet, 6);
+        expect(avec.capitalRendu).toBe(400);
+    });
+
+    it('rend aussi ce qui est acheté pendant la simulation', () => {
+        const { capitalFinal, capitalRendu } = simulerProjection({
+            ...sansRien, capitalInitial: 0, apportMensuel: 100, dureeProjet: 6, replacerCapital: false
+        });
+
+        // Les six premiers apports sont revenus, les six derniers courent encore
+        expect(capitalRendu).toBe(600);
+        expect(capitalFinal).toBe(600);
+    });
+
+    it('ne rend jamais plus que ce qui est placé', () => {
+        const { capitalFinal } = simulerProjection({
+            ...sansRien, remboursements: { 1: 5000 }, replacerCapital: false
+        });
+
+        expect(capitalFinal).toBe(0);
+    });
+});

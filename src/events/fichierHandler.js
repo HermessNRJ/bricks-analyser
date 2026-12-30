@@ -12,12 +12,37 @@
  */
 
 import {
-    validerEnveloppe, traiterCollecte, decrireManques, FAVORI_ANCIEN
+    validerEnveloppe, traiterCollecte, decrireManques, dateCollecte, FAVORI_ANCIEN
 } from '../business/collecte.js';
+import { loadFromLocalStorage } from '../data/storage.js';
 import { showError, ajouterMessage, hideError } from '../ui/modals.js';
 import { ouvrirPanneau } from '../ui/panneau.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
 import { rafraichirStatuts } from './statusHandler.js';
+
+/**
+ * Demande confirmation avant de revenir à un relevé plus ancien
+ *
+ * Deux fichiers de collecte se ressemblent dans un dossier de téléchargements.
+ * Charger le mauvais ramènerait briques et versements en arrière, et rien à
+ * l'écran ne permettrait de deviner pourquoi.
+ *
+ * @param {string|undefined} dateFichier - Date ISO de la collecte
+ * @returns {boolean} Vrai s'il faut charger le fichier
+ */
+function accepterAnciennete(dateFichier) {
+    const enregistree = loadFromLocalStorage()?.savedAt;
+
+    if (!dateFichier || !enregistree || new Date(dateFichier) >= new Date(enregistree)) {
+        return true;
+    }
+
+    const lisible = (iso) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+
+    return confirm(`Ce fichier date du ${lisible(dateFichier)}, et vos données affichées du`
+        + ` ${lisible(enregistree)}. Le charger remplacerait des chiffres plus récents.`
+        + '\n\nCharger quand même ?');
+}
 
 /**
  * Lit un fichier de collecte et porte son contenu à l'écran
@@ -52,8 +77,15 @@ async function chargerFichier(fichier, avancer) {
         return false;
     }
 
+    const dateRecuperation = dateCollecte(enveloppe);
+
+    if (!accepterAnciennete(dateRecuperation)) {
+        avancer('');
+        return false;
+    }
+
     try {
-        const compte = await traiterCollecte(enveloppe.brut, { surAvancement: avancer });
+        const compte = await traiterCollecte(enveloppe.brut, { surAvancement: avancer, dateRecuperation });
 
         logger.info(LOG_CATEGORIES.EVENT, 'Collection file loaded', {
             fichier: fichier.name,

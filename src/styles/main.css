@@ -202,7 +202,7 @@ body {
    Treize sections avant le bas de page, et jusqu'ici aucun moyen d'en
    rejoindre une déjà vue sans tout redérouler. Une rangée d'ancres, épinglée
    pour rester utilisable à mi-parcours ; le défilement horizontal l'empêche
-   de retomber sur plusieurs rangées quand les huit libellés ne tiennent pas
+   de retomber sur plusieurs rangées quand les libellés ne tiennent pas
    sur la largeur d'un téléphone.
    -------------------------------------------------------------------------- */
 
@@ -2591,6 +2591,10 @@ details.alertes > summary:hover {
     font-size: 1.05rem;
 }
 
+#csvRevenusBtn {
+    margin-top: 14px;
+}
+
 /* Les petits écrans font défiler le tableau sans étirer la page */
 .tableau-defilant {
     overflow-x: auto;
@@ -2642,6 +2646,76 @@ details.alertes > summary:hover {
     border-top: 2px solid var(--rule);
     border-bottom: none;
     font-weight: 600;
+}
+
+/* Les noms de projets se lisent de gauche à droite, contrairement aux montants */
+.echeancier thead th:first-child,
+.echeancier th:nth-child(2),
+.echeancier td:nth-child(2) {
+    text-align: left;
+}
+
+.echeancier .echeancier-projets {
+    max-width: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.echeancier thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+}
+
+/* ---------------------------------------------------------------------------
+   Ce qui a changé depuis la collecte précédente
+   --------------------------------------------------------------------------- */
+
+.evolution {
+    background: var(--surface);
+    border: var(--rule-width) solid var(--rule);
+    border-radius: 6px;
+    padding: 18px 24px;
+    margin-bottom: 28px;
+}
+
+.evolution h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.evolution .note {
+    margin: 4px 0 0;
+}
+
+.evolution-liste {
+    margin: 12px 0 0;
+    font-size: 0.88rem;
+    line-height: 1.6;
+}
+
+.evolution-liste dt {
+    font-weight: 600;
+}
+
+.evolution-liste dt[data-evolution="aggraves"] {
+    color: var(--alerte);
+}
+
+.evolution-liste dd {
+    margin: 0 0 8px;
+}
+
+.evolution-projet {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
 }
 
 /* ---------------------------------------------------------------------------

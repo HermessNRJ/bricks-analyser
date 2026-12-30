@@ -25,8 +25,3 @@ services:
 networks:
   bricks-network:
     driver: bridge
-
-# Optional: Ajouter un volume pour persister les données si nécessaire
-volumes:
-  bricks-data:
-    driver: local

@@ -142,6 +142,14 @@ function criteresCourants() {
 }
 
 /**
+ * Propriétés retenues par les filtres, dans l'ordre choisi, toutes pages comprises
+ * @returns {Array} Propriétés
+ */
+export function proprietesSelectionnees() {
+    return sortProperties(filterProperties(allProperties, criteresCourants()), currentSortBy);
+}
+
+/**
  * Renvoie le nombre de fiches par page en vigueur
  * @returns {number} Taille courante, Infinity si tout est affiché
  */

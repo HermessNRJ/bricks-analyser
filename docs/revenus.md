@@ -410,6 +410,38 @@ Les revenus mensuels nets estimés sont affichés jusqu'au dernier mois où le m
 réellement. Au-delà, aucun projet ne commence à verser : répéter trois fois le même montant
 n'apprendrait rien, et la note dit à partir de quand il est stable.
 
+## Remboursements annoncés
+
+![Le tableau « Remboursements annoncés » : pour chaque mois, les projets concernés, le capital à rendre, la part en difficulté et le cumul](captures/remboursements.png)
+
+Le capital encore engagé, rangé par mois de remboursement : premier versement plus durée
+annoncée, la date que porte déjà chaque fiche. C'est un calendrier, **pas une promesse** —
+l'historique montre des remboursements plus tôt que l'horizon, et un projet en défaut rendra
+plus tard, ou moins. D'où ce qui est compté à part :
+
+* **Date dépassée** — le mois annoncé est passé et le projet porte encore du capital.
+* **Sans date annoncée** — durée ou premier versement inconnus.
+* **Dont en difficulté** — la part des projets en défaut ou en retard, mois par mois.
+
+Le montant est posé en entier au dernier mois, alors qu'une part revient au fil des coupons.
+
+## Depuis la collecte précédente
+
+Chaque collecte remplace la précédente. Avant de l'écrire, l'application met de côté un relevé
+réduit de l'ancienne — nom, capital, niveau de risque — et dit ensuite ce qui a bougé :
+incidents nouveaux ou aggravés, situations améliorées, projets remboursés, entrés, sortis.
+
+Un projet n'est comparé que si son niveau de risque vient de la même source des deux côtés,
+suivi officiel ou lecture des alertes : passer de l'une à l'autre inventerait des incidents.
+Recharger le même fichier garde la comparaison ; revenir à un fichier plus ancien l'efface.
+
+## Exports CSV
+
+Le registre s'exporte tel qu'il est filtré et trié, toutes pages comprises ; les revenus, année
+par année. Point-virgule et virgule décimale, pour un tableur réglé en français. Une source qui
+n'a pas été lue laisse ses cellules vides plutôt qu'à zéro. **L'IFU reste la référence** pour
+la déclaration.
+
 ## Simulateur
 
 ![Le simulateur : les quatre hypothèses — apport, horizon, rendement, impayés — les quatre chiffres qui en découlent, et la courbe du capital investi et des revenus cumulés sur dix ans](captures/simulateur.png)
@@ -417,3 +449,12 @@ n'apprendrait rien, et la note dit à partir de quand il est stable.
 Déroule mois par mois vos hypothèses d'apport, d'horizon, de rendement et d'impayés, avec
 ou sans réinvestissement. Les valeurs de départ sont celles de votre propre portefeuille.
 C'est une calculette, pas une prévision.
+
+Les projets se terminent. **Replacer le capital remboursé**, coché au départ, suppose que
+chaque somme rendue est replacée aussitôt et aux mêmes conditions : c'est l'hypothèse la plus
+favorable, et la note sous le graphique dit sur combien elle porte. Décochée, le capital sort
+du portefeuille à son terme et cesse de rapporter ; une troisième courbe en tient le compte.
+
+Le capital actuel suit les [remboursements annoncés](#remboursements-annoncés), ce qui est
+acheté en cours de simulation dure la moyenne de vos projets. Un projet dont la date est
+dépassée ou inconnue reste engagé jusqu'au bout.

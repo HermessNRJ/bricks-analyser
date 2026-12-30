@@ -62,7 +62,7 @@ export function sectionCourante(hauts, ligne, enBasDePage) {
 /**
  * Fait défiler le sommaire pour amener une puce dans son champ visible
  *
- * Sur téléphone les huit libellés ne tiennent pas sur la largeur : sans cela
+ * Sur téléphone les libellés ne tiennent pas sur la largeur : sans cela
  * le repère serait hors champ précisément quand il sert.
  *
  * @param {HTMLElement} nav - Le sommaire, défilable horizontalement

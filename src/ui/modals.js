@@ -52,6 +52,16 @@ export function closeDeletionModal() {
 }
 
 /**
+ * Rend la main quand la réponse n'a pas pu être appliquée
+ *
+ * La vérification des statuts attend que l'état dise la modale refermée : sans
+ * cela, un échec ici la laisserait en suspens jusqu'au rechargement de la page.
+ */
+function libererModale() {
+    state.update('modal', { isOpen: false, projectIdsToRemove: [], dataContext: null });
+}
+
+/**
  * Configure les boutons de la modal (une seule fois au chargement)
  */
 function setupModalButtons() {
@@ -83,6 +93,7 @@ function setupModalButtons() {
         } catch (err) {
             logger.error(LOG_CATEGORIES.MODAL, 'Error during deletion', err);
             showError(`Erreur lors de la suppression: ${err.message}`);
+            libererModale();
         }
     });
 
@@ -96,6 +107,7 @@ function setupModalButtons() {
         } catch (err) {
             logger.error(LOG_CATEGORIES.MODAL, 'Error keeping items', err);
             showError(`Erreur: ${err.message}`);
+            libererModale();
         }
     });
 }

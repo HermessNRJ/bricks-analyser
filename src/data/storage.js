@@ -205,11 +205,44 @@ function lireApports() {
 }
 
 /**
+ * Lit le relevé de la collecte précédente
+ * @returns {Object|null} Relevé, null s'il est absent ou illisible
+ */
+export function lireRelevePrecedent() {
+    try {
+        return JSON.parse(localStorage.getItem(CONFIG.RELEVE_PRECEDENT_KEY));
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Enregistre le relevé de la collecte précédente, ou l'oublie
+ *
+ * Un refus du navigateur n'est pas signalé à l'écran : seule la comparaison est
+ * perdue, et l'ancien relevé est retiré plutôt que comparé à tort.
+ *
+ * @param {Object|null} releve - Relevé, null pour l'effacer
+ */
+export function ecrireRelevePrecedent(releve) {
+    try {
+        localStorage.removeItem(CONFIG.RELEVE_PRECEDENT_KEY);
+
+        if (releve) {
+            localStorage.setItem(CONFIG.RELEVE_PRECEDENT_KEY, JSON.stringify(releve));
+        }
+    } catch (err) {
+        logger.warn(LOG_CATEGORIES.STORAGE, 'Previous snapshot not saved', err);
+    }
+}
+
+/**
  * Efface toutes les données du Local Storage
  */
 export function clearLocalStorage() {
     try {
         localStorage.removeItem(CONFIG.LOCAL_STORAGE_KEY);
+        localStorage.removeItem(CONFIG.RELEVE_PRECEDENT_KEY);
         logger.info(LOG_CATEGORIES.STORAGE, 'LocalStorage cleared');
         return true;
     } catch (err) {

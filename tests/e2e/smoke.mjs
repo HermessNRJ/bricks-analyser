@@ -826,6 +826,84 @@ check('le registre retrouve sa page après l\'export',
 
 check('le bouton d\'export redevient cliquable', apresExport.boutonActif);
 
+// ---------------------------------------------------------------------------
+// Exports CSV
+// ---------------------------------------------------------------------------
+
+const attenteCsv = page.waitForEvent('download', { timeout: 10000 });
+await page.click('#csvRegistreBtn');
+const fichierCsv = await attenteCsv;
+const csv = readFileSync(await fichierCsv.path(), 'utf8');
+
+check('le registre s\'exporte en CSV daté',
+    /^bricks-registre-\d{4}-\d{2}-\d{2}\.csv$/.test(fichierCsv.suggestedFilename()), fichierCsv.suggestedFilename());
+check('le CSV porte une ligne par propriété, plus l\'en-tête',
+    csv.trimEnd().split('\r\n').length === avantExport.fiches + 1);
+
+// ---------------------------------------------------------------------------
+// Une nouvelle collecte, où un projet a disparu
+// ---------------------------------------------------------------------------
+// Le parcours complet : fichier choisi, modale, statuts vérifiés. La réponse à
+// la modale et la vérification se sont longtemps marché dessus, et l'ancien
+// portefeuille revenait en silence.
+
+const echeancier = await page.evaluate(() => ({
+    visible: !document.getElementById('echeancierSection').classList.contains('hidden'),
+    lignes: document.querySelectorAll('#echeancierCorps tr').length
+}));
+
+check('l\'échéancier des remboursements est affiché', echeancier.visible && echeancier.lignes > 0,
+    `${echeancier.lignes} lignes`);
+
+let appelsStatuts = 0;
+await page.route('**/projects-api/**', route => {
+    appelsStatuts++;
+    return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+});
+
+const [lyon, , suspect] = fixture.data[0].projects;
+
+await page.setInputFiles('#collecteFichier', {
+    name: 'bricks-nouvelle.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+        format: 'bricks-analyser/collecte',
+        version: 1,
+        signaleLesManques: true,
+        genereLe: new Date().toISOString(),
+        brut: {
+            financed: [{ yearMonthDate: '2024-01', projects: [{ ...lyon, ownedBricks: 30 }, suspect] }],
+            projets: { ongoing: { projects: [] }, upcoming: { projects: [] } },
+            alertes: [],
+            revenus: null,
+            transactions: null
+        }
+    }))
+});
+
+await page.waitForFunction(() => document.getElementById('deletionModalOverlay').style.display === 'flex');
+await page.waitForTimeout(300);
+
+check('la modale nomme le projet disparu',
+    (await page.textContent('#deletionList')).includes('Porto'));
+check('aucun statut n\'est vérifié tant que la modale attend', appelsStatuts === 0, `${appelsStatuts} appels`);
+
+await page.click('#confirmDeleteBtn');
+await page.waitForFunction(() => document.getElementById('totalBricks').textContent === '35');
+await page.waitForFunction(() => !document.getElementById('refreshStatusBtn').disabled);
+
+const apresCollecte = await page.evaluate(() => ({
+    briques: document.getElementById('totalBricks').textContent,
+    enregistrees: JSON.parse(localStorage.getItem('bricksInvestmentData')).data
+        .flatMap(m => m.projects).map(p => p.ownedBricks).join(','),
+    sortis: document.querySelector('[data-evolution="disparus"]')?.nextElementSibling.textContent ?? ''
+}));
+
+check('les statuts ont été vérifiés après la réponse', appelsStatuts > 0, `${appelsStatuts} appels`);
+check('la nouvelle collecte survit à la vérification des statuts',
+    apresCollecte.briques === '35' && apresCollecte.enregistrees === '30,5', apresCollecte.enregistrees);
+check('le projet sorti est annoncé', apresCollecte.sortis.includes('Porto'), apresCollecte.sortis);
+
 // Les erreurs de chargement du CDN Chart.js ne doivent pas casser le rendu
 check('aucune erreur JS non gérée', pageErrors.length === 0, pageErrors.join(' | '));
 

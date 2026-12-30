@@ -20,6 +20,8 @@ import { TAILLES_PAGE } from '../core/preferences.js';
 import { pluriel, deMois } from './libelles.js';
 import { hasWarningInLastMonth } from './alertes.js';
 import { afficherRevenusParAnnee } from './revenuAnnuel.js';
+import { afficherEcheancier } from './echeancier.js';
+import { afficherEvolution } from './evolution.js';
 import { updateStatCards } from './tuiles.js';
 import { initGeographie } from './geographie.js';
 import {
@@ -60,6 +62,8 @@ export function updateUI(results) {
     renderMur(results.properties);
     afficherRevenusParAnnee(results);
     updateProjections(results.projectionsVersements);
+    afficherEcheancier(results.properties);
+    afficherEvolution(results.evolution || null);
 
     logger.info(LOG_CATEGORIES.UI, 'UI updated successfully');
 }

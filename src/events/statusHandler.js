@@ -68,7 +68,51 @@ function garderLesConnus(cibles, obtenus, connus = {}) {
 }
 
 /**
+ * Projets à interroger, d'après le portefeuille affiché en ce moment
+ *
+ * Seules les propriétés encore détenues portent un risque : interroger les
+ * projets soldés serait autant d'appels pour rien.
+ *
+ * @returns {string[]} Identifiants
+ */
+function ciblesCourantes() {
+    return (state.get('lastResults')?.properties || [])
+        .filter(p => !p.isRefunded)
+        .map(p => p.id);
+}
+
+/**
+ * Attend que la modale de suppression ait reçu sa réponse
+ *
+ * Tant qu'elle est ouverte, la collecte qui vient d'arriver n'est enregistrée
+ * nulle part ailleurs que dans la modale : rejouer l'analyse à ce moment-là
+ * partirait du portefeuille d'avant, et refermerait la modale en la perdant.
+ *
+ * @returns {Promise<void>}
+ */
+function attendreDecision() {
+    if (!state.get('modal')?.isOpen) {
+        return Promise.resolve();
+    }
+
+    return new Promise(resolve => {
+        const seDesabonner = state.subscribe('modal', modale => {
+            if (!modale.isOpen) {
+                seDesabonner();
+                resolve();
+            }
+        });
+    });
+}
+
+/**
  * Récupère le statut officiel des propriétés détenues et rejoue l'analyse
+ *
+ * La vérification dure parfois plusieurs minutes, pendant lesquelles une autre
+ * collecte peut être chargée. Le portefeuille est donc relu au moment d'écrire,
+ * jamais gardé depuis le départ : l'ancien écraserait le nouveau, sous la date
+ * du nouveau. Les projets apparus entre-temps font l'objet d'une passe de plus.
+ *
  * @param {Object} [options]
  * @param {boolean} [options.silencieux] - Ne rien afficher pendant la course
  * @returns {Promise<Object>} Statuts obtenus, indexés par identifiant
@@ -78,41 +122,48 @@ export async function rafraichirStatuts({ silencieux = false } = {}) {
         return {};
     }
 
-    const stockage = loadFromLocalStorage();
-    const donnees = stockage?.data;
-
-    if (!donnees || donnees.length === 0) {
-        return {};
-    }
-
-    // Seules les propriétés encore détenues portent un risque : interroger les
-    // projets soldés serait autant d'appels pour rien.
-    const resultats = state.get('lastResults');
-    const cibles = (resultats?.properties || [])
-        .filter(p => !p.isRefunded)
-        .map(p => p.id);
-
-    if (cibles.length === 0) {
-        return {};
-    }
-
     enCours = true;
     const bouton = document.getElementById('refreshStatusBtn');
     if (bouton) bouton.disabled = true;
 
     try {
-        const obtenus = await fetchProjectStatuses(cibles, {
-            onProgress: (faits, total, phase) => {
-                if (!silencieux) {
-                    afficherProgression(`Vérification des projets — ${phase}… ${faits} / ${total}`);
+        await attendreDecision();
+
+        if (!loadFromLocalStorage()?.data?.length) {
+            return {};
+        }
+
+        const obtenus = {};
+        const interroges = new Set();
+        let restants = ciblesCourantes();
+
+        while (restants.length > 0) {
+            restants.forEach(id => interroges.add(id));
+
+            Object.assign(obtenus, await fetchProjectStatuses(restants, {
+                onProgress: (faits, total, phase) => {
+                    if (!silencieux) {
+                        afficherProgression(`Vérification des projets — ${phase}… ${faits} / ${total}`);
+                    }
+                },
+                onPause: (secondes) => {
+                    if (!silencieux) {
+                        afficherProgression(`Bricks limite le nombre d'appels par minute : reprise dans ${secondes} s…`);
+                    }
                 }
-            },
-            onPause: (secondes) => {
-                if (!silencieux) {
-                    afficherProgression(`Bricks limite le nombre d'appels par minute : reprise dans ${secondes} s…`);
-                }
-            }
-        });
+            }));
+
+            await attendreDecision();
+            restants = ciblesCourantes().filter(id => !interroges.has(id));
+        }
+
+        // Relu ici et sans attente jusqu'à l'écriture : voir l'en-tête.
+        const stockage = loadFromLocalStorage();
+        const cibles = ciblesCourantes();
+
+        if (!stockage?.data?.length || cibles.length === 0) {
+            return {};
+        }
 
         const statuts = garderLesConnus(cibles, obtenus, stockage.statuts);
         const manques = cibles.filter(id => !obtenus[id]).length;
