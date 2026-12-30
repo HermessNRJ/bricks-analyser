@@ -9,7 +9,7 @@
 # Pour monter de version :
 #   docker pull nginx:<version>-alpine
 #   docker image inspect nginx:<version>-alpine --format '{{index .RepoDigests 0}}'
-FROM nginx:1.31-alpine@sha256:a3554c0d0b48177b1413c26e01f695334428020d9df01243fbae3e11cfd17417
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 
 # Étiquettes OCI : elles renseignent la page du paquet sur GitHub et rattachent
 # l'image à son commit. « source » est ce qui permet à quiconque tire l'image de
