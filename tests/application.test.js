@@ -18,7 +18,7 @@ vi.mock('../src/data/projectStatusClient.js', async (original) => ({
 }));
 
 const { fetchProjectStatuses } = await import('../src/data/projectStatusClient.js');
-const { loadFromLocalStorage, clearLocalStorage } = await import('../src/data/storage.js');
+const { loadFromLocalStorage, lireRelevePrecedent, clearLocalStorage } = await import('../src/data/storage.js');
 const { state } = await import('../src/core/state.js');
 
 const PAGE = fs.readFileSync(path.resolve(__dirname, '..', 'index.html'), 'utf8');
@@ -190,6 +190,17 @@ describe('une collecte où un projet a disparu', () => {
 
         expect(briques()).toEqual({ A: 9, B: 1, C: 5 });
     });
+
+    it('dit ce qui a changé depuis la collecte précédente', async () => {
+        el('confirmDeleteBtn').click();
+        await verificationLancee(0);
+        terminer(0);
+        await verificationFinie();
+
+        expect(visible('evolutionSection')).toBe(true);
+        expect(document.querySelector('[data-evolution="nouveaux"]').nextElementSibling.textContent).toBe('Projet C');
+        expect(document.querySelector('[data-evolution="disparus"]').nextElementSibling.textContent).toBe('Projet B');
+    });
 });
 
 describe('une collecte chargée pendant une vérification', () => {
@@ -208,6 +219,20 @@ describe('une collecte chargée pendant une vérification', () => {
 
         expect(briques()).toEqual({ A: 9, C: 5 });
         expect(Object.keys(loadFromLocalStorage().statuts).sort()).toEqual(['A', 'C']);
+    });
+});
+
+describe('le relevé précédent', () => {
+    it('survit au rechargement du même fichier, et s\'efface avec le reste', async () => {
+        await premierChargement('2026-06-01T09:00:00.000Z', projet('A', 1));
+        expect(lireRelevePrecedent()).toBeNull();
+
+        await premierChargement('2026-07-01T09:00:00.000Z', projet('A', 2));
+        await premierChargement('2026-07-01T09:00:00.000Z', projet('A', 2));
+        expect(lireRelevePrecedent().date).toBe('2026-06-01T09:00:00.000Z');
+
+        clearLocalStorage();
+        expect(lireRelevePrecedent()).toBeNull();
     });
 });
 
@@ -286,6 +311,43 @@ describe('les commandes de la page', () => {
         el('propertySearch').value = '';
         el('propertySearch').dispatchEvent(new Event('input'));
         await vi.waitFor(() => expect(fiches()).toBe(2));
+    });
+
+    it('rejoue la simulation à chaque hypothèse, capital rendu compris', () => {
+        const saisir = (id, valeur) => {
+            el(id).value = valeur;
+            el(id).dispatchEvent(new Event('input'));
+        };
+        saisir('simHorizon', 10);
+        const avant = el('simResultats').textContent;
+
+        el('simReplacer').checked = false;
+        el('simReplacer').dispatchEvent(new Event('change'));
+
+        expect(el('simResultats').textContent).not.toBe(avant);
+        expect(el('simResultats').textContent).toContain('encore placé');
+
+        el('simReplacer').checked = true;
+        el('simReset').click();
+        expect(el('simResultats').textContent).not.toContain('encore placé');
+    });
+
+    it('n\'exporte en CSV qu\'après accord, et seulement ce qui est filtré', async () => {
+        let contenu = null;
+        URL.createObjectURL = vi.fn(blob => { contenu = blob; return 'blob:x'; });
+        URL.revokeObjectURL = vi.fn();
+        const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+        confirm.mockReturnValueOnce(false);
+        el('csvRegistreBtn').click();
+        expect(contenu).toBeNull();
+
+        el('csvRegistreBtn').click();
+        const texte = await contenu.text();
+        expect(texte).toContain('Projet A');
+        expect(texte).toContain('Projet B');
+        expect(clic).toHaveBeenCalledOnce();
+        clic.mockRestore();
     });
 
     it('n\'efface les données qu\'après accord', () => {

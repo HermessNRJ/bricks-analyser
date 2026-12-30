@@ -148,10 +148,18 @@
                 <a href="#titreRendement">Rendement</a>
                 <a href="#titreRisque">Incidents</a>
                 <a href="#titreRevenusAnnuels">Revenus</a>
+                <a href="#titreEcheancier">Remboursements</a>
                 <a href="#titreSimulateur">Simulateur</a>
                 <a href="#titreGeographie">Géographie</a>
                 <a href="#titreRegistre">Registre</a>
             </nav>
+
+            <!-- Caché à la première collecte : il n'y a rien à quoi comparer -->
+            <section class="evolution hidden" id="evolutionSection" aria-labelledby="titreEvolution">
+                <h3 id="titreEvolution">Depuis la collecte précédente</h3>
+                <p class="note" id="evolutionResume"></p>
+                <dl class="evolution-liste" id="evolutionListe"></dl>
+            </section>
 
             <!-- Le mur : une brique par propriété, largeur proportionnelle à l'investissement -->
             <section class="mur-section" aria-labelledby="titreMur">
@@ -281,12 +289,33 @@
                     </table>
                 </div>
                 <p class="note">Le capital remboursé est votre mise qui revient : il n'est pas imposable. Les colonnes teintées n'ont subi aucune retenue à la source : Bricks les verse bruts. L'IFU transmis par Bricks reste la référence pour votre déclaration.</p>
+                <button type="button" id="csvRevenusBtn" class="bouton bouton-secondaire">Exporter en CSV</button>
             </section>
 
             <section class="projections-section" aria-labelledby="titreProjections">
                 <h3 id="titreProjections">Prochains versements</h3>
                 <div id="projectedRevenuesDisplay"></div>
                 <p class="note" id="projectionsNote">Les revenus sont généralement versés autour du 8 du mois.</p>
+            </section>
+
+            <section class="revenus-annuels hidden" id="echeancierSection" aria-labelledby="titreEcheancier">
+                <h3 id="titreEcheancier">Remboursements annoncés</h3>
+                <p class="note" id="echeancierResume"></p>
+                <div class="tableau-defilant geo-lieux-cadre" tabindex="0" role="region" aria-labelledby="titreEcheancier">
+                    <table class="tableau-revenus echeancier">
+                        <thead>
+                            <tr>
+                                <th scope="col">Mois</th>
+                                <th scope="col">Projets</th>
+                                <th scope="col">Capital <span class="entete-note">à rendre</span></th>
+                                <th scope="col">Dont <span class="entete-note">en difficulté</span></th>
+                                <th scope="col">Cumul</th>
+                            </tr>
+                        </thead>
+                        <tbody id="echeancierCorps"></tbody>
+                    </table>
+                </div>
+                <p class="note">Premier versement plus durée annoncée : c'est un calendrier, pas une promesse. Un projet peut rembourser avant, un projet en défaut après, ou moins. Une part du capital revient aussi au fil des coupons.</p>
             </section>
 
             <!-- Simulateur : déroule les hypothèses saisies, mois par mois -->
@@ -344,6 +373,11 @@
                     <label class="champ-case" for="simReinvestir">
                         <input type="checkbox" id="simReinvestir" checked>
                         Réinvestir les revenus nets
+                    </label>
+
+                    <label class="champ-case" for="simReplacer">
+                        <input type="checkbox" id="simReplacer" checked>
+                        Replacer le capital remboursé
                     </label>
 
                     <button type="button" id="simReset" class="bouton bouton-secondaire">
@@ -624,6 +658,8 @@
                         <strong id="propertyCount">0</strong> <span id="propertyCountLabel">propriétés</span>
                     </p>
                     <div class="filtres-actifs" id="activeFilters"></div>
+                    <button type="button" id="csvRegistreBtn" class="bouton bouton-secondaire"
+                            title="Enregistrer les propriétés retenues par les filtres, toutes pages comprises">Exporter en CSV</button>
                 </div>
 
                 <div id="propertiesList" class="properties-grid"></div>

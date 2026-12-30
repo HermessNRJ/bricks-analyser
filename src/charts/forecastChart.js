@@ -129,7 +129,20 @@ export function createForecastChart(resultat) {
                         tension: 0.25,
                         pointRadius: 0,
                         pointHoverRadius: 4
-                    }
+                    },
+                    // Replacé, le capital rendu est déjà dans la première courbe
+                    ...(resultat.replacerCapital === false ? [{
+                        label: 'Capital rendu',
+                        data: points.map(p => p.capitalRendu),
+                        borderColor: couleur('--statut-rembourse'),
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        borderDash: [5, 4],
+                        fill: false,
+                        tension: 0.25,
+                        pointRadius: 0,
+                        pointHoverRadius: 4
+                    }] : [])
                 ]
             },
             options: {

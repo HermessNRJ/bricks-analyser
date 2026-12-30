@@ -23,6 +23,7 @@ import { setupSommaire } from './sommaireHandler.js';
 import { setupVersion } from '../ui/version.js';
 import { setupResetCache } from './cacheHandler.js';
 import { setupExport } from './exportHandler.js';
+import { setupCsv } from './csvHandler.js';
 import {
     updatePropertySortAndFilter, showResults, setSearch, changePage,
     allerALaPage, setTaillePage, taillePageCourante
@@ -51,6 +52,7 @@ function initializeApp() {
     setupVersion();
     setupResetCache();
     setupExport();
+    setupCsv();
     setupPropertyControls();
     setupSearchControl();
     setupPaginationControls();

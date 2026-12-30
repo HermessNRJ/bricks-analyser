@@ -6,6 +6,9 @@ export const CONFIG = {
     // LocalStorage
     LOCAL_STORAGE_KEY: 'bricksInvestmentData',
 
+    // Relevé réduit de la collecte précédente, pour dire ce qui a changé
+    RELEVE_PRECEDENT_KEY: 'bricksRelevePrecedent',
+
     // Version de l'application, telle qu'elle sera annoncée par le prochain
     // tag.
     VERSION: '1.7.0',

@@ -21,9 +21,9 @@ import { logger, LOG_CATEGORIES } from '../utils/logger.js';
  *
  * Le reste de l'application est bâti sur le fait que les données ne bougent
  * pas : c'est ce que dit le favori de collecte, c'est ce que dit le proxy, et
- * c'est ce qui justifie qu'on fasse tourner tout ça chez soi. L'export est la
- * seule commande qui fabrique délibérément une copie destinée à partir
- * ailleurs. Elle mérite d'être demandée, pas seulement documentée.
+ * c'est ce qui justifie qu'on fasse tourner tout ça chez soi. L'export fabrique
+ * délibérément une copie destinée à partir ailleurs, comme les deux exports
+ * CSV. Il mérite d'être demandé, pas seulement documenté.
  *
  * La question dit ce que le fichier porte plutôt que d'agiter un danger : celui
  * qui exporte sait ce qu'il fait, il a juste besoin de savoir ce qu'il emporte.
@@ -86,11 +86,12 @@ export function messageExport(octets, vignettes) {
 
 /**
  * Déclenche l'enregistrement du fichier
- * @param {string} html - Document complet
+ * @param {string} contenu - Document complet
  * @param {string} nom - Nom du fichier proposé
+ * @param {string} [type] - Type MIME
  */
-function telecharger(html, nom) {
-    const adresse = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+export function telecharger(contenu, nom, type = 'text/html;charset=utf-8') {
+    const adresse = URL.createObjectURL(new Blob([contenu], { type }));
     const lien = document.createElement('a');
 
     lien.href = adresse;

@@ -5,11 +5,14 @@
 
 import { state } from '../core/state.js';
 import { logger, LOG_CATEGORIES } from '../utils/logger.js';
-import { saveToLocalStorage, loadFromLocalStorage, ECHEC_ENREGISTREMENT } from '../data/storage.js';
+import {
+    saveToLocalStorage, loadFromLocalStorage, lireRelevePrecedent, ecrireRelevePrecedent, ECHEC_ENREGISTREMENT
+} from '../data/storage.js';
 import { afficherAgeDonnees } from '../ui/dataAge.js';
 import { validateBricksData } from '../data/fileParser.js';
 import { mergeDatasets, identifyMissingProjects, removeProjectsById } from './dataProcessor.js';
 import { calculateInvestmentStats } from './calculations.js';
+import { releverPortefeuille, comparerAuReleve } from './evolution.js';
 import { updateUI, showResults } from '../ui/uiUpdater.js';
 // Cycle assumé : modals.js importe d'ici les deux gestionnaires de la modale de
 // suppression. Les deux sens ne sont appelés qu'à l'exécution, jamais à
@@ -101,6 +104,35 @@ export async function processData(fileData, warnings = [], {
 }
 
 /**
+ * Met de côté le portefeuille enregistré avant qu'une collecte ne le remplace
+ *
+ * Recalculé depuis le cache et non repris de l'écran : derrière « ?demo », c'est
+ * un portefeuille inventé qui est affiché.
+ *
+ * Recharger la même collecte ne doit pas effacer la comparaison, et revenir à
+ * une collecte plus ancienne la rendrait absurde.
+ *
+ * @param {Object|null} cache - Ce qui est enregistré avant la collecte
+ * @param {string} dateRecuperation - Date ISO de la nouvelle collecte
+ */
+function garderRelevePrecedent(cache, dateRecuperation) {
+    if (!cache?.data?.length || cache.savedAt === dateRecuperation) {
+        return;
+    }
+
+    if (cache.savedAt && cache.savedAt > dateRecuperation) {
+        ecrireRelevePrecedent(null);
+        return;
+    }
+
+    const { properties } = calculateInvestmentStats(
+        cache.data, cache.warnings, cache.statuts, cache.revenus, cache.capital, cache.apports
+    );
+
+    ecrireRelevePrecedent(releverPortefeuille(properties, cache.savedAt));
+}
+
+/**
  * Finalise le traitement après validation/fusion
  * Calcule les stats, met à jour l'UI, sauvegarde dans localStorage
  * @param {Array} finalData - Données finales à traiter
@@ -150,6 +182,14 @@ export async function finalizeProcessing(finalData, warnings = [], options = {})
         const apports = options.apports || cache?.apports || null;
 
         const results = calculateInvestmentStats(finalData, warnings, statuts, revenus, capital, apports);
+
+        if (persister) {
+            if (options.dateRecuperation) {
+                garderRelevePrecedent(cache, options.dateRecuperation);
+            }
+
+            results.evolution = comparerAuReleve(lireRelevePrecedent(), results.properties);
+        }
 
         // Le rafraîchissement des statuts a besoin de la liste des propriétés
         state.set('lastResults', results);

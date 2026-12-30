@@ -46,6 +46,11 @@ function borner(valeur, bornes, defaut) {
  * @param {number} hypotheses.tauxImpaye - Part des revenus jamais perçue (%)
  * @param {boolean} [hypotheses.reinvestir] - Réinvestir les revenus nets
  * @param {number} [hypotheses.tauxImposition] - Fraction d'imposition (défaut : flat tax)
+ * @param {Object} [hypotheses.remboursements] - Capital de départ rendu, { rang du mois: euros }
+ * @param {number} [hypotheses.dureeProjet] - Durée (mois) des projets achetés en
+ *   cours de simulation ; 0 si inconnue, ils ne sont alors jamais rendus
+ * @param {boolean} [hypotheses.replacerCapital=true] - Replacer aussitôt le
+ *   capital rendu ; à false, il sort du portefeuille et ne rapporte plus
  * @returns {Object} Série mensuelle et totaux à l'horizon
  */
 export function simulerProjection(hypotheses = {}) {
@@ -59,6 +64,18 @@ export function simulerProjection(hypotheses = {}) {
         ? hypotheses.tauxImposition
         : CONFIG.TAX_RATE;
 
+    const replacerCapital = hypotheses.replacerCapital !== false;
+    const dureeProjet = Math.max(0, Math.round(Number(hypotheses.dureeProjet) || 0));
+
+    // Capital à rendre, par rang de mois. Celui de départ suit son calendrier ;
+    // ce qui est acheté ensuite s'y ajoute, une durée de projet plus tard.
+    const aRendre = { ...hypotheses.remboursements };
+    const placer = (montant, mois) => {
+        if (dureeProjet > 0 && montant > 0) {
+            aRendre[mois + dureeProjet] = (aRendre[mois + dureeProjet] || 0) + montant;
+        }
+    };
+
     const tauxMensuel = tauxAnnuelBrut / 100 / 12;
     const partPercue = 1 - tauxImpaye / 100;
 
@@ -67,6 +84,7 @@ export function simulerProjection(hypotheses = {}) {
     let cumulImpots = 0;
     let cumulPerdu = 0;
     let totalApporte = 0;
+    let capitalRendu = 0;
 
     const serie = [];
 
@@ -74,6 +92,7 @@ export function simulerProjection(hypotheses = {}) {
         // L'apport du mois est investi avant que les revenus ne courent
         capital += apportMensuel;
         totalApporte += apportMensuel;
+        placer(apportMensuel, mois);
 
         const brutTheorique = capital * tauxMensuel;
         const brutPercu = brutTheorique * partPercue;
@@ -87,11 +106,23 @@ export function simulerProjection(hypotheses = {}) {
         // Les revenus réinvestis produisent à leur tour dès le mois suivant
         if (reinvestir) {
             capital += net;
+            placer(net, mois);
+        }
+
+        // Rendu en fin de mois : il a rapporté jusque-là
+        const rendu = Math.min(capital, aRendre[mois] || 0);
+        capitalRendu += rendu;
+
+        if (replacerCapital) {
+            placer(rendu, mois);
+        } else {
+            capital -= rendu;
         }
 
         serie.push({
             mois,
             capital,
+            capitalRendu,
             revenuNetMensuel: net,
             cumulNet,
             cumulImpots
@@ -109,6 +140,8 @@ export function simulerProjection(hypotheses = {}) {
         cumulPerdu,
         totalApporte,
         capitalInitial,
+        capitalRendu,
+        replacerCapital,
         horizonMois,
         // Ce que le portefeuille a rapporté net, rapporté à l'argent mis dedans
         rendementNetCumule: (capitalInitial + totalApporte) > 0
