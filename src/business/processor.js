@@ -30,12 +30,15 @@ import { updateForecastContext } from '../events/forecastHandler.js';
  * @param {Object} [options.revenus] - Historique des revenus réellement versés
  * @param {Object} [options.capital] - Remboursements de capital
  * @param {Object} [options.apports] - Versements personnels
+ * @param {string} [options.dateRecuperation] - Date ISO de la lecture chez
+ *   Bricks ; maintenant par défaut
  * @returns {Promise<void>}
  */
-export async function processData(fileData, warnings = [], { revenus, capital, apports, projetsPartiels = false } = {}) {
-    // Ce point d'entrée n'est atteint que depuis un appel à l'API : c'est ici
-    // que naît la date de récupération.
-    const dateRecuperation = new Date().toISOString();
+export async function processData(fileData, warnings = [], {
+    revenus, capital, apports, projetsPartiels = false,
+    // Un appel direct à l'API vient d'avoir lieu ; un fichier, lui, porte sa date
+    dateRecuperation = new Date().toISOString()
+} = {}) {
 
     const alertes = warnings ?? loadFromLocalStorage()?.warnings ?? [];
 

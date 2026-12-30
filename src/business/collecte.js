@@ -100,6 +100,23 @@ export function decrireManques(manquantes) {
         + ' est conservé pour cette partie. Relancez la collecte pour la mettre à jour.';
 }
 
+/**
+ * Date à laquelle une collecte a été lue chez Bricks
+ *
+ * Un fichier retrouvé dans les téléchargements a l'âge de sa collecte, pas
+ * celui de son chargement. Une date absente ou illisible n'apprend rien ; une
+ * date à venir trahit une horloge décalée, et ramènerait un âge négatif.
+ *
+ * @param {Object} enveloppe - Enveloppe validée
+ * @param {Date} [maintenant] - Instant de comparaison
+ * @returns {string|undefined} Date ISO, undefined si elle n'est pas exploitable
+ */
+export function dateCollecte(enveloppe, maintenant = new Date()) {
+    const date = new Date(enveloppe?.genereLe ?? NaN);
+
+    return Number.isNaN(date.getTime()) || date > maintenant ? undefined : date.toISOString();
+}
+
 /** Un favori d'avant cette marque rendait un journal tronqué sans le dire */
 export const FAVORI_ANCIEN = 'Ce fichier vient d\'un ancien favori, qui ne signale pas une lecture'
     + ' interrompue. Remplacez-le dans votre barre de favoris par celui de cette page'
@@ -120,9 +137,11 @@ export const FAVORI_ANCIEN = 'Ce fichier vient d\'un ancien favori, qui ne signa
  * @param {Object} brut - { financed, projets, alertes, revenus, transactions }
  * @param {Object} [options]
  * @param {Function} [options.surAvancement] - Reçoit un libellé d'étape
+ * @param {string} [options.dateRecuperation] - Date ISO de la lecture chez
+ *   Bricks ; omise, la lecture vient d'avoir lieu
  * @returns {Promise<Object>} Décompte de ce qui a été traité
  */
-export async function traiterCollecte(brut, { surAvancement } = {}) {
+export async function traiterCollecte(brut, { surAvancement, dateRecuperation } = {}) {
     const avancer = (texte) => {
         if (typeof surAvancement === 'function') {
             surAvancement(texte);
@@ -154,6 +173,7 @@ export async function traiterCollecte(brut, { surAvancement } = {}) {
         revenus,
         capital,
         apports,
+        dateRecuperation,
         projetsPartiels: manquantes.includes('projets')
     });
 

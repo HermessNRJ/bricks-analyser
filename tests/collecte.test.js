@@ -8,7 +8,7 @@ vi.mock('../src/business/processor.js', () => ({
 
 import { processData } from '../src/business/processor.js';
 import {
-    validerEnveloppe, traiterCollecte, decrireManques, FORMAT_COLLECTE, VERSION_COLLECTE
+    validerEnveloppe, traiterCollecte, decrireManques, dateCollecte, FORMAT_COLLECTE, VERSION_COLLECTE
 } from '../src/business/collecte.js';
 
 const enveloppeValide = (surcharge = {}) => ({
@@ -145,5 +145,25 @@ describe('traiterCollecte', () => {
         await traiterCollecte(brutComplet, { surAvancement: (t) => etapes.push(t) });
 
         expect(etapes.length).toBeGreaterThan(0);
+    });
+});
+
+describe('dateCollecte', () => {
+    const maintenant = new Date('2026-09-01T00:00:00.000Z');
+
+    it('rend la date du fichier, non celle de son chargement', () => {
+        expect(dateCollecte(enveloppeValide(), maintenant)).toBe('2026-08-17T09:00:00.000Z');
+    });
+
+    it('écarte une date absente, illisible ou à venir', () => {
+        for (const genereLe of [undefined, null, 'hier', '2027-01-01T00:00:00.000Z']) {
+            expect(dateCollecte({ genereLe }, maintenant)).toBeUndefined();
+        }
+    });
+
+    it('la transmet au traitement', async () => {
+        await traiterCollecte({ financed: [] }, { dateRecuperation: '2026-08-17T09:00:00.000Z' });
+
+        expect(processData.mock.calls[0][2].dateRecuperation).toBe('2026-08-17T09:00:00.000Z');
     });
 });

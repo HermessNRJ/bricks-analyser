@@ -4,6 +4,7 @@ vi.mock('../src/business/collecte.js', () => ({
     validerEnveloppe: vi.fn(() => ({ valide: true })),
     traiterCollecte: vi.fn(async () => ({ manquantes: [] })),
     decrireManques: vi.fn(() => ''),
+    dateCollecte: vi.fn(),
     FAVORI_ANCIEN: 'favori ancien'
 }));
 vi.mock('../src/events/statusHandler.js', () => ({ rafraichirStatuts: vi.fn() }));
