@@ -9,7 +9,7 @@
 * **Tests :** Vitest + jsdom (unitaires), Playwright (smoke test)
 
 Node 22.22.2 ou plus est requis (voir le champ `engines` de `package.json`). La borne n'est
-pas ronde parce que c'est celle que jsdom 30 déclare. Elle couvre celle d'undici, qu'il
+pas ronde parce que c'est celle que jsdom 31 déclare. Elle couvre celle d'undici, qu'il
 embarque : à partir de 8.11, undici décompresse le zstd à son chargement, et sous 22.19 il
 plante faute de `zlib.createZstdDecompress` — avant le premier test, sur chaque fichier.
 L'ancienne borne, 22.12, ne tenait plus que par chance depuis jsdom 30.
