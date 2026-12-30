@@ -196,7 +196,7 @@ tri, persistance, client API — sans nécessiter de session ni de données pers
 
 ```bash
 npm install          # une seule fois
-npm test             # ~500 tests unitaires (Vitest + jsdom)
+npm test             # tests unitaires (Vitest + jsdom)
 npm run test:watch   # mode watch pendant le développement
 npm run test:coverage
 ```
@@ -215,7 +215,7 @@ Variables d'environnement du smoke test : `BASE_URL` (défaut `http://127.0.0.1:
 `CHROMIUM_PATH` (Chromium déjà installé sur la machine), `SCREENSHOT` (chemin de capture).
 
 Chaque poussée et chaque pull request déclenchent la CI (`.github/workflows/tests.yml`) :
-tests unitaires sur la borne basse de `engines` et sur node 22 courant, linter, smoke test
+tests unitaires sur la borne basse de `engines`, sur node 24 et sur node 26, linter, smoke test
 dans un Chromium, et `npm audit`. Une montée de dépendance exigeant un node plus récent
 échoue donc là, et non sur la machine de quelqu'un après la fusion. Quand le smoke test
 échoue en CI, la capture de la page au moment de l'échec est publiée en artefact du job.
@@ -225,9 +225,18 @@ l'expression régulière. `tests/vitrine.test.js` passe la vraie page et la vrai
 configuration à l'assembleur : une ancre qui bouge échoue là, et non en ligne sur une page
 publique. Voir [La vitrine](vitrine.md).
 
-**Ce qui n'est pas couvert par les tests unitaires :** les gestionnaires d'événements du
-DOM (`src/events/`), les modales et la configuration Chart.js (`src/charts/`). C'est le
-smoke test qui les tient — d'où sa présence en CI et non plus en option.
+**L'application entière** est montée dans jsdom par `tests/application.test.js` : le vrai
+`index.html`, piloté de la page au localStorage — fichier déposé, modale de suppression,
+vérification des statuts, cookie de session. Seuls le réseau et Chart.js y sont remplacés.
+Ces enchaînements n'étaient tenus par rien, et une collecte y était écrasée par la précédente.
+
+**Ce qui n'est pas couvert par les tests unitaires :** la configuration Chart.js
+(`src/charts/`) et la mise en page. C'est le smoke test qui les tient — d'où sa présence en
+CI et non plus en option.
+
+**Les montées de version** courantes sont proposées chaque mois par Dependabot
+(`.github/dependabot.yml`) : npm, actions GitHub et image nginx. Chart.js et son plugin lui
+échappent, étant chargés d'un CDN par `index.html` ; voir [Sécurité](securite.md#dépendances-externes).
 
 ## Image de prévisualisation sociale
 
@@ -313,6 +322,8 @@ src/
 │   ├── calculations.js      # Calculs financiers et statistiques
 │   ├── collecte.js          # Brut → normalisé → écran, commun aux deux entrées
 │   ├── dataProcessor.js     # Fusion et traitement des données
+│   ├── echeancier.js        # Quand le capital engagé est censé revenir
+│   ├── evolution.js         # Ce qui a changé depuis la collecte précédente
 │   ├── fiscalite.js         # Ce que Bricks n'a pas prélevé, et qu'il faudra payer
 │   ├── forecast.js          # Simulateur
 │   ├── geographie.js        # Département et région, déduits du code postal
@@ -347,9 +358,12 @@ src/
 │   ├── projectStatusClient.js # Suivi officiel (projects.bricks.co)
 │   └── storage.js           # localStorage
 ├── events/           # Gestionnaires d'événements
+├── export/           # Instantané HTML, documents CSV
 ├── ui/
 │   ├── apparence.js         # Bascule clair / sombre, préférence retenue
 │   ├── carte.js             # Choroplèthe des départements, chargée au dépliage
+│   ├── echeancier.js        # Tableau des remboursements annoncés
+│   ├── evolution.js         # Bandeau « Depuis la collecte précédente »
 │   ├── favori.js            # Emballe l'extracteur en lien à glisser
 │   ├── geographie.js        # La section repliable, dessinée au premier dépliage
 │   ├── panneau.js           # Étapes de collecte, repliées puis rouvertes

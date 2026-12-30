@@ -82,9 +82,11 @@ Le bouton **Exporter le tableau** écrit un `bricks-tableau-AAAA-MM-JJ.html` : l
 qu'elle est à cet instant, figée, lisible sur une machine qui n'a ni Docker, ni le dépôt, ni
 connexion.
 
-Il demande d'abord votre accord, et le redemande à chaque export : c'est la seule commande de
-l'application qui fabrique délibérément une copie destinée à sortir de la machine, quand tout
-le reste est bâti sur l'inverse. La question dit ce que le fichier emportera.
+Il demande d'abord votre accord, et le redemande à chaque export : il fabrique délibérément
+une copie destinée à sortir de la machine, quand tout le reste est bâti sur l'inverse. La
+question dit ce que le fichier emportera. Les deux exports CSV — registre et revenus par
+année — demandent le même accord, pour la même raison, et sont tout aussi lisibles par qui
+les ouvre. Un nom ou une adresse qui commencerait comme une formule y est neutralisé.
 
 Ce fichier porte **le portefeuille en clair** — adresses, montants, arriérés, photos — et
 sans protection d'aucune sorte. C'est l'inverse de la posture du reste de l'outil, où les

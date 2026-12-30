@@ -5,9 +5,9 @@
 !tests/fixtures/*.json
 
 # Contours géographiques téléchargés par tools/carte.mjs. La règle « *.json »
-ci-dessus ne les attrape pas — un fichier « .geojson » ne finit pas par « .json » —
-et les 3,6 Mo de la source seraient partis dans un commit. Seul le SVG produit,
-dans src/carte/, est suivi.
+# ci-dessus ne les attrape pas — un fichier « .geojson » ne finit pas par « .json » —
+# et les 3,6 Mo de la source seraient partis dans un commit. Seul le SVG produit,
+# dans src/carte/, est suivi.
 *.geojson
 
 # Configuration d'outillage, sans donnée : la règle « *.json » ci-dessus
